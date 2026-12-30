@@ -1,0 +1,2945 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>和差問題(六)</title>
+
+  <!-- Tailwind CSS CDN（單一檔案免建置，可直接部署於 GitHub Pages） -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- 高易讀性繁體中文與等寬數字字體 -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;700;800;900&family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      /* 由 window.visualViewport 動態同步，避免平板工具列與虛擬鍵盤遮擋底部教具列 */
+      --app-h: 100dvh;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: var(--app-h);
+      max-height: var(--app-h);
+      overflow: hidden;
+      font-family: "Noto Sans TC", "Inter", system-ui, -apple-system, sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    /* 底部安全區域適配（iPad / Safari） */
+    .pb-safe {
+      padding-bottom: max(0.7rem, env(safe-area-inset-bottom));
+    }
+
+    /* 特教無障礙最小觸控熱區 44×44px */
+    .tap-target {
+      min-width: 44px;
+      min-height: 44px;
+    }
+
+    /* 防止拖曳積木時觸發平板頁面誤捲 */
+    .touch-none-el {
+      touch-action: none;
+    }
+
+    /* 順暢捲動設定 */
+    .smooth-scroll {
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior: contain;
+    }
+
+    /* 琥珀橘色轉移積木斜紋底圖（色盲無障礙輔助辨識） */
+    .transfer-stripe-pattern {
+      background-image: repeating-linear-gradient(
+        -45deg,
+        rgba(255, 255, 255, 0.25),
+        rgba(255, 255, 255, 0.25) 6px,
+        transparent 6px,
+        transparent 12px
+      );
+    }
+
+    /* 補還 / 齊平保留段斜紋（藍綠色） */
+    .teal-stripe-pattern {
+      background-image: repeating-linear-gradient(
+        -45deg,
+        rgba(255, 255, 255, 0.22),
+        rgba(255, 255, 255, 0.22) 5px,
+        transparent 5px,
+        transparent 10px
+      );
+    }
+
+    /* 剛收到 / 退還段斜紋（翠綠色） */
+    .emerald-stripe-pattern {
+      background-image: repeating-linear-gradient(
+        45deg,
+        rgba(255, 255, 255, 0.24),
+        rgba(255, 255, 255, 0.24) 5px,
+        transparent 5px,
+        transparent 10px
+      );
+    }
+
+    /* 迷思示範反例斜紋（玫紅色） */
+    .miscon-stripe-pattern {
+      background-image: repeating-linear-gradient(
+        -45deg,
+        rgba(255, 255, 255, 0.26),
+        rgba(255, 255, 255, 0.26) 5px,
+        transparent 5px,
+        transparent 10px
+      );
+    }
+
+    /* 預期填滿區的半透明色彩遮罩（區分「實際量」與「預期齊平量」） */
+    .expected-mask-pattern {
+      background-color: rgba(245, 158, 11, 0.16);
+      background-image: repeating-linear-gradient(
+        -45deg,
+        rgba(245, 158, 11, 0.2),
+        rgba(245, 158, 11, 0.2) 5px,
+        rgba(255, 255, 255, 0.42) 5px,
+        rgba(255, 255, 255, 0.42) 10px
+      );
+      border: 2px dashed rgba(217, 119, 6, 0.72);
+    }
+
+    /* 拖曳來源暫時淡化，立即露出底下的半透明預期遮罩 */
+    .drag-source-dimmed {
+      opacity: 0.12 !important;
+      transition: opacity 0.15s ease;
+    }
+
+    /* 鷹架柔和閃爍光暈提示動畫 */
+    @keyframes glowHintPulse {
+      0%, 100% {
+        box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.85), 0 0 0 4px rgba(245, 158, 11, 0.42);
+      }
+      50% {
+        box-shadow: 0 0 0 9px rgba(245, 158, 11, 0.2), 0 0 22px 6px rgba(245, 158, 11, 0.72);
+      }
+    }
+    .glow-hint {
+      animation: glowHintPulse 1.3s ease-in-out infinite !important;
+      position: relative;
+      z-index: 25;
+    }
+
+    /* 積木飛入或裝回後的彈性回饋 */
+    @keyframes snapBounce {
+      0% { transform: scale(0.86); opacity: 0.45; }
+      65% { transform: scale(1.04); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .snap-anim {
+      animation: snapBounce 0.32s ease-out;
+    }
+
+    /* 迷思破除測試時的提醒晃動 */
+    @keyframes misconShake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-5px); }
+      40% { transform: translateX(5px); }
+      60% { transform: translateX(-3px); }
+      80% { transform: translateX(3px); }
+    }
+    .miscon-shake {
+      animation: misconShake 0.42s ease-in-out;
+    }
+
+    /* 拖曳懸停於目標放置區的高亮效果 */
+    .drop-hover-active {
+      background-color: #fef3c7 !important;
+      border-color: #d97706 !important;
+      transform: scale(1.025);
+      box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.35);
+    }
+
+    /* 放大特寫操作模式（Focus Zoom） */
+    .zoom-focus-card {
+      transform: scale(1.04);
+      transform-origin: top center;
+      transition: transform 0.22s ease;
+    }
+
+    /* 柔和細緻捲動條 */
+    ::-webkit-scrollbar {
+      width: 7px;
+      height: 7px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+  </style>
+</head>
+<body class="flex flex-col">
+
+  <!-- ===================================================================== -->
+  <!-- 雙軌登入覆蓋層（正式研究模式 / 訪客模式）                                 -->
+  <!-- ===================================================================== -->
+  <div id="login-overlay" class="fixed inset-0 z-50 bg-slate-900/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+    <div class="w-full max-w-md bg-white rounded-3xl shadow-2xl border-2 border-slate-200 p-6 sm:p-7 flex flex-col gap-5">
+      <div class="text-center flex flex-col items-center gap-2">
+        <div class="w-16 h-16 rounded-2xl bg-indigo-100 border-2 border-indigo-400 flex items-center justify-center text-3xl shadow-sm">
+          🔁
+        </div>
+        <h1 class="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">移多補少逆推站</h1>
+        <p class="text-sm font-bold text-slate-600">國小六年級・已知一人量與給量「變齊平 → 對齊 → 還原另一人」</p>
+      </div>
+
+      <!-- 正式研究模式（必填學生代碼） -->
+      <div class="bg-blue-50/85 rounded-2xl border-2 border-blue-200 p-4 flex flex-col gap-3">
+        <label for="input-student-id" class="text-sm font-black text-blue-900 flex items-center gap-1.5">
+          <span>🪪</span><span>正式研究模式（請輸入學生代碼）</span>
+        </label>
+        <input
+          id="input-student-id"
+          type="text"
+          autocomplete="off"
+          placeholder="例如：S01 或 601-05"
+          class="w-full px-4 py-3 rounded-xl border-2 border-blue-300 focus:border-blue-600 focus:outline-none text-lg font-extrabold text-slate-900 bg-white"
+        />
+        <p id="login-error-msg" class="hidden text-xs font-extrabold text-amber-900 bg-amber-100 border border-amber-300 rounded-xl px-3 py-1.5">
+          請先輸入學生代碼，或點選下方「訪客模式」開始練習喔！
+        </p>
+        <button
+          id="btn-start-formal"
+          type="button"
+          class="tap-target w-full py-3 rounded-2xl bg-blue-600 hover:bg-blue-700 active:scale-[0.98] text-white font-black text-base sm:text-lg shadow-md transition"
+        >
+          🚀 開始正式練習（啟動計時）
+        </button>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <div class="h-px flex-1 bg-slate-200"></div>
+        <span class="text-xs font-extrabold text-slate-400">或</span>
+        <div class="h-px flex-1 bg-slate-200"></div>
+      </div>
+
+      <!-- 訪客模式（不記錄歷程亦不上傳） -->
+      <button
+        id="btn-start-guest"
+        type="button"
+        class="tap-target w-full py-3 px-4 rounded-2xl bg-slate-100 hover:bg-slate-200 active:scale-[0.98] text-slate-800 border-2 border-slate-300 font-extrabold text-sm sm:text-base transition flex items-center justify-center gap-2"
+      >
+        <span>👀</span><span>訪客模式（不輸入編號・不記錄歷程）</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- 頂部導覽列（固定 shrink-0 + 教師隱藏 5 連點入口 + 四分頁 + 提示鈕）       -->
+  <!-- ===================================================================== -->
+  <header class="shrink-0 bg-white border-b-2 border-slate-200 shadow-sm px-2.5 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2 z-30">
+    <!-- 左上角標題（2.5 秒內連續點擊 5 次開啟教師隱藏備援面板） -->
+    <button
+      id="teacher-secret-trigger"
+      type="button"
+      class="flex items-center gap-2 px-2 py-1 rounded-xl hover:bg-slate-100 transition text-left"
+      title="移多補少逆推站（已知一人與給量）"
+    >
+      <span class="text-xl sm:text-2xl">🔁</span>
+      <div class="leading-tight">
+        <div class="text-sm sm:text-base font-black text-slate-900">移多補少逆推站</div>
+        <div id="header-user-badge" class="text-[11px] font-bold text-slate-500">尚未登入</div>
+      </div>
+    </button>
+
+    <!-- 四個學習模式分頁 -->
+    <nav class="flex items-center gap-1 sm:gap-1.5 overflow-x-auto max-w-full py-0.5" aria-label="學習模式切換">
+      <button data-tab="1" class="mode-tab tap-target px-2.5 sm:px-3 py-1.5 rounded-xl font-extrabold text-xs sm:text-sm border-2 transition whitespace-nowrap">
+        🏀 1 球類引導（具體）
+      </button>
+      <button data-tab="2" class="mode-tab tap-target px-2.5 sm:px-3 py-1.5 rounded-xl font-extrabold text-xs sm:text-sm border-2 transition whitespace-nowrap">
+        🎲 2 球類隨機
+      </button>
+      <button data-tab="3" class="mode-tab tap-target px-2.5 sm:px-3 py-1.5 rounded-xl font-extrabold text-xs sm:text-sm border-2 transition whitespace-nowrap">
+        🌈 3 生活多元
+      </button>
+      <button data-tab="4" class="mode-tab tap-target px-2.5 sm:px-3 py-1.5 rounded-xl font-extrabold text-xs sm:text-sm border-2 transition whitespace-nowrap">
+        📋 4 觀察紀錄表
+      </button>
+    </nav>
+
+    <!-- 頂部提示按鈕 -->
+    <div class="flex items-center gap-1.5">
+      <button
+        id="btn-hint"
+        type="button"
+        class="tap-target px-3 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 active:scale-95 text-amber-900 border-2 border-amber-400 font-black text-xs sm:text-sm transition flex items-center gap-1"
+      >
+        <span>✨</span><span>提示</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- ===================================================================== -->
+  <!-- 中央主工作區（flex-1 min-h-0，寬螢幕左右雙欄獨立捲動，窄螢幕整區上下捲動） -->
+  <!-- ===================================================================== -->
+  <main id="main-workspace" class="flex-1 min-h-0 flex flex-col lg:flex-row gap-2.5 p-2.5 sm:p-3 overflow-y-auto lg:overflow-hidden smooth-scroll">
+
+    <!-- 左側面板：情境故事卡 + 非阻斷前置檢核 + 獨立色彩數量卡 + 位值色塊同步卡 -->
+    <section id="left-panel" class="w-full lg:w-[34%] xl:w-[32%] min-h-0 lg:h-full lg:overflow-y-auto smooth-scroll flex flex-col gap-2.5 shrink-0 pr-0.5">
+
+      <!-- 題目進度／篩選與情境故事卡 -->
+      <div class="bg-white rounded-2xl border-2 border-slate-200 shadow-sm p-3 sm:p-3.5 flex flex-col gap-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span id="trial-badge" class="px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-900 font-black text-xs">
+            第 1 / 6 題
+          </span>
+          <div class="flex items-center gap-1.5">
+            <button id="btn-prev-trial" type="button" class="tap-target px-2.5 py-1 rounded-xl bg-slate-100 hover:bg-slate-200 disabled:opacity-40 border border-slate-300 font-extrabold text-xs text-slate-700">
+              ◀ 上一題
+            </button>
+            <button id="btn-next-trial" type="button" class="tap-target px-2.5 py-1 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-300 font-extrabold text-xs text-slate-700">
+              下一題 ▶
+            </button>
+          </div>
+        </div>
+
+        <!-- 球類引導模式：題號進度點 -->
+        <div id="guided-dots-bar" class="hidden flex flex-wrap items-center gap-1.5"></div>
+
+        <!-- 隨機模式篩選膠囊（題型方向 + 難度） -->
+        <div id="random-filter-bar" class="hidden flex flex-col gap-1.5"></div>
+
+        <!-- 情境故事內容（低文字、高對比、大字體、不含運算符號） -->
+        <div id="problem-prompt" class="text-sm sm:text-base font-bold text-slate-800 leading-relaxed">
+          題目載入中…
+        </div>
+      </div>
+
+      <!-- 非阻斷式前置檢核（選填，絕不阻斷操作，直指方向與「差兩份」核心概念） -->
+      <div class="bg-amber-50/90 rounded-2xl border-2 border-amber-200 p-3 flex flex-col gap-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-black text-amber-950">🔮 先想一想（選填，不選也能直接操作）</span>
+          <span id="pred-chosen-tag" class="hidden text-[11px] font-black text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-full">✓ 已記下</span>
+        </div>
+
+        <!-- 圈一圈：要找的另一人，原本比較多還是比較少？ -->
+        <div class="flex flex-col gap-1">
+          <span id="precheck-dir-label" class="text-xs font-extrabold text-slate-800">圈一圈：題目要找的人，原本數量應該？</span>
+          <div id="precheck-dir-btns" class="grid grid-cols-2 gap-1.5"></div>
+        </div>
+
+        <!-- 猜一猜：兩個人原本相差「給出去的」幾份？（診斷只算 1 份的迷思！） -->
+        <div class="flex flex-col gap-1">
+          <span class="text-xs font-extrabold text-slate-800">猜一猜：兩人原本總共相差「給的數量」的？</span>
+          <div id="precheck-guess-btns" class="flex flex-wrap gap-1.5"></div>
+        </div>
+      </div>
+
+      <!-- 同步表徵卡片區（獨立色彩數量卡，全程不含任何加減乘除等號算式！） -->
+      <div class="bg-white rounded-2xl border-2 border-slate-200 shadow-sm p-3 flex flex-col gap-2">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-black text-slate-700">📊 同步數量卡片</span>
+          <span class="text-[11px] font-bold text-slate-500">依步驟逐步亮起</span>
+        </div>
+        <div id="sync-cards-grid" class="grid grid-cols-2 gap-2 text-center"></div>
+
+        <!-- 位值表同步提示卡（千紫 #7c3aed、百綠 #059669、十紅 #dc2626、個藍 #2563eb） -->
+        <div class="pt-2 border-t border-slate-200 flex flex-col gap-1.5">
+          <div class="flex items-center justify-between text-[11px] font-black text-slate-600">
+            <span>🔢 位值色塊同步卡</span>
+            <span id="pv-active-label" class="text-slate-700">目前數值：-</span>
+          </div>
+          <div id="place-value-card" class="grid grid-cols-4 gap-1.5 text-center"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 右側面板：動態操作舞台 -->
+    <section id="right-panel" class="flex-1 min-w-0 min-h-0 lg:h-full lg:overflow-y-auto smooth-scroll flex flex-col gap-2.5">
+      <!-- 即時正向回饋橫幅（絕不使用否定詞） -->
+      <div id="feedback-banner" class="hidden shrink-0 rounded-2xl border-2 px-3.5 py-2.5 text-sm font-extrabold flex items-center justify-between gap-2 shadow-sm">
+        <span id="feedback-banner-text"></span>
+        <button id="btn-close-banner" type="button" class="px-2 py-0.5 rounded-lg bg-white/75 hover:bg-white text-xs font-black shrink-0">✕</button>
+      </div>
+
+      <!-- 動態操作舞台卡片 -->
+      <div id="interactive-stage-panel" class="flex-1 bg-white rounded-2xl border-2 border-slate-200 shadow-sm p-3 sm:p-4 flex flex-col gap-3">
+        <!-- 由 JS 依步驟與已知類型動態渲染 -->
+      </div>
+    </section>
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- 觀察紀錄表全寬分頁容器（切換至 Tab 4 時顯示）                            -->
+  <!-- ===================================================================== -->
+  <section id="observation-log-page" class="hidden flex-1 min-h-0 overflow-y-auto smooth-scroll p-2.5 sm:p-4">
+    <div id="observation-log-content" class="max-w-5xl mx-auto flex flex-col gap-3"></div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- 底部教具元件選單（固定 shrink-0 + 安全區適配 + 隨步驟動態高亮捷徑）       -->
+  <!-- ===================================================================== -->
+  <footer class="shrink-0 bg-white border-t-2 border-slate-200 shadow-[0_-4px_12px_rgba(15,23,42,0.06)] px-2.5 sm:px-4 pt-2 pb-safe z-30">
+    <div id="bottom-dock" class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+      <!-- 由 JS 依目前步驟渲染 -->
+    </div>
+  </footer>
+
+  <!-- ===================================================================== -->
+  <!-- 浮動拖曳積木（使用 transform: translate3d 原地流暢更新，零卡頓）         -->
+  <!-- ===================================================================== -->
+  <div id="drag-ghost-block" class="hidden fixed left-0 top-0 pointer-events-none z-50 px-4 py-2.5 rounded-2xl text-white shadow-2xl border-2 border-white flex items-center justify-center gap-1.5 font-black text-sm whitespace-nowrap will-change-transform">
+    <span id="drag-ghost-icon">🧱</span>
+    <span id="drag-ghost-label">轉移積木</span>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- 答對高對比討論彈窗（移前移後雙列心像 + 獨立色彩卡 + 核對勾選 + 雙按鈕）    -->
+  <!-- ===================================================================== -->
+  <div id="success-modal" class="hidden fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+    <div class="w-full max-w-xl bg-white rounded-3xl border-4 border-emerald-500 shadow-2xl p-5 sm:p-6 flex flex-col gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-14 h-14 rounded-2xl bg-emerald-100 border-2 border-emerald-400 flex items-center justify-center text-3xl shrink-0">
+          🎉
+        </div>
+        <div>
+          <h2 class="text-xl sm:text-2xl font-black text-emerald-800">太棒了！你成功找到另一人原本的量囉！</h2>
+          <p id="modal-praise" class="text-sm font-bold text-slate-700 mt-0.5"></p>
+        </div>
+      </div>
+
+      <!-- 雙列對齊線段心像（顯示兩份轉移量如何構成總差額，全程無算式） -->
+      <div class="bg-slate-50 rounded-2xl border-2 border-slate-200 p-3.5 flex flex-col gap-2.5">
+        <div id="modal-summary-title" class="text-center text-sm font-black text-slate-800"></div>
+
+        <!-- 原本比較圖：清楚看見「大比小多出了兩份轉移量」 -->
+        <div class="flex flex-col gap-2 relative">
+          <!-- 上條：原本較多（原本較少段 + 留下的 1 份 + 送出的 1 份） -->
+          <div class="flex items-center gap-2">
+            <span id="modal-top-label" class="w-16 text-right text-xs font-black text-indigo-900 shrink-0 truncate"></span>
+            <div class="flex-1 h-10 bg-slate-200/70 rounded-xl overflow-hidden flex items-center relative">
+              <div id="modal-bar-top-small" class="h-full bg-blue-600 text-white text-xs font-black flex items-center justify-center tabular-nums overflow-hidden"></div>
+              <div id="modal-bar-top-g1" class="h-full bg-teal-500 teal-stripe-pattern text-white text-[11px] font-black flex items-center justify-center tabular-nums overflow-hidden" style="border-left:2px solid #94a3b8;"></div>
+              <div id="modal-bar-top-g2" class="h-full bg-amber-500 transfer-stripe-pattern text-white text-[11px] font-black flex items-center justify-center tabular-nums overflow-hidden" style="border-left:2px solid #94a3b8;"></div>
+            </div>
+          </div>
+
+          <!-- 下條：原本較少（原本較少段 + 虛線補進的 1 份） -->
+          <div class="flex items-center gap-2">
+            <span id="modal-bot-label" class="w-16 text-right text-xs font-black text-blue-800 shrink-0 truncate"></span>
+            <div class="flex-1 h-10 bg-slate-200/70 rounded-xl overflow-hidden flex items-center relative">
+              <div id="modal-bar-bot-small" class="h-full bg-blue-500 text-white text-xs font-black flex items-center justify-center tabular-nums overflow-hidden"></div>
+              <div id="modal-bar-bot-g1" class="h-full expected-mask-pattern text-amber-900 text-[10px] font-black flex items-center justify-center tabular-nums overflow-hidden"></div>
+              <div id="modal-bar-bot-empty" class="h-full bg-slate-50"></div>
+            </div>
+          </div>
+        </div>
+
+        <div id="modal-two-parts-tag" class="text-center text-xs font-black text-amber-900 bg-amber-100 border border-amber-300 rounded-xl py-1 px-2"></div>
+
+        <!-- 獨立色彩數量卡（不含任何加減乘除等號算式） -->
+        <div id="modal-four-cards" class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center pt-0.5"></div>
+
+        <!-- 雙重視覺核對勾選（不含運算符號） -->
+        <div id="modal-checks-row" class="flex flex-wrap items-center justify-center gap-2 text-xs font-black"></div>
+
+        <!-- 自我解釋引導 -->
+        <div class="bg-indigo-50 rounded-xl border border-indigo-200 px-3 py-2 text-xs sm:text-sm font-bold text-indigo-950 flex items-start gap-2">
+          <span class="shrink-0">🗣️</span>
+          <span>試著用自己的話跟老師說說：為什麼知道「給對方多少」之後，兩個人的原本數量不是只差 1 份，而是差了 <strong>2 份</strong>呢？</span>
+        </div>
+      </div>
+
+      <!-- 同時提供「回到操作」與「下一題」 -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        <button
+          id="btn-modal-back"
+          type="button"
+          class="tap-target py-3 px-4 rounded-2xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-800 border-2 border-slate-300 font-black text-sm sm:text-base transition"
+        >
+          🔍 回到操作
+        </button>
+        <button
+          id="btn-modal-next"
+          type="button"
+          class="tap-target py-3 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-black text-sm sm:text-base shadow-md transition"
+        >
+          🚀 下一題
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- 觸控數字鍵盤 Modal（大按鍵 0-9、清除、退格、確定）                        -->
+  <!-- ===================================================================== -->
+  <div id="keypad-modal" class="hidden fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-xs bg-white rounded-3xl border-2 border-indigo-300 shadow-2xl p-4 flex flex-col gap-3">
+      <div class="flex items-center justify-between gap-2">
+        <span id="keypad-target-label" class="text-sm font-black text-indigo-950 truncate">⌨️ 數字鍵盤</span>
+        <button id="btn-keypad-close" type="button" class="tap-target w-10 h-10 rounded-xl bg-slate-100 hover:bg-slate-200 font-black text-slate-600 shrink-0">✕</button>
+      </div>
+      <div id="keypad-display" class="w-full py-3 px-4 rounded-2xl bg-slate-100 border-2 border-slate-300 text-right text-3xl font-black text-slate-900 tabular-nums tracking-wider">
+        0
+      </div>
+      <div class="grid grid-cols-3 gap-2">
+        <button data-key="7" class="kp-btn tap-target py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-xl font-black text-slate-900 border border-slate-300">7</button>
+        <button data-key="8" class="kp-btn tap-target py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-xl font-black text-slate-900 border border-slate-300">8</button>
+        <button data-key="9" class="kp-btn tap-target py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-xl font-black text-slate-900 border border-slate-300">9</button>
+        <button data-key="4" class="kp-btn tap-target py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-xl font-black text-slate-900 border border-slate-300">4</button>
+        <button data-key="5" class="kp-btn tap-target py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-xl font-black text-slate-900 border border-slate-300">5</button>
+        <button data-key="6" class="kp-btn tap-target py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-xl font-black text-slate-900 border border-slate-300">6</button>
+        <button data-key="1" class="kp-btn tap-target py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-xl font-black text-slate-900 border border-slate-300">1</button>
+        <button data-key="2" class="kp-btn tap-target py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-xl font-black text-slate-900 border border-slate-300">2</button>
+        <button data-key="3" class="kp-btn tap-target py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-xl font-black text-slate-900 border border-slate-300">3</button>
+        <button data-key="clear" class="kp-btn tap-target py-3 rounded-2xl bg-amber-100 hover:bg-amber-200 active:scale-95 text-sm font-black text-amber-900 border border-amber-300">清除</button>
+        <button data-key="0" class="kp-btn tap-target py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-xl font-black text-slate-900 border border-slate-300">0</button>
+        <button data-key="back" class="kp-btn tap-target py-3 rounded-2xl bg-slate-200 hover:bg-slate-300 active:scale-95 text-lg font-black text-slate-800 border border-slate-300">⌫</button>
+      </div>
+      <button id="btn-keypad-confirm" type="button" class="tap-target w-full py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white font-black text-base shadow-md transition">
+        確定
+      </button>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- 教師端隱藏備援面板（2.5 秒內連點左上角標題「🔁 移多補少逆推站」5 次開啟） -->
+  <!-- ===================================================================== -->
+  <div id="teacher-panel-modal" class="hidden fixed inset-0 z-50 bg-slate-900/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+    <div class="w-full max-w-lg bg-white rounded-3xl border-2 border-slate-300 shadow-2xl p-5 sm:p-6 flex flex-col gap-4">
+      <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+        <div>
+          <h2 class="text-lg sm:text-xl font-black text-slate-900">🛠️ 教師端研究數據備援面板</h2>
+          <p class="text-xs font-bold text-slate-500">移多補少逆推站（已知一人與給量）・14 欄毫秒級 Log RT</p>
+        </div>
+        <button id="btn-close-teacher-panel" type="button" class="tap-target w-10 h-10 rounded-xl bg-slate-100 hover:bg-slate-200 font-black text-slate-700">✕</button>
+      </div>
+
+      <div class="grid grid-cols-3 gap-2.5 text-center">
+        <div class="rounded-2xl bg-blue-50 border border-blue-200 p-2.5">
+          <div class="text-[11px] font-bold text-blue-700">目前受試狀態</div>
+          <div id="tp-student-status" class="text-sm font-black text-blue-950 truncate mt-0.5">-</div>
+        </div>
+        <div class="rounded-2xl bg-slate-50 border border-slate-200 p-2.5">
+          <div class="text-[11px] font-bold text-slate-600">本機已存筆數</div>
+          <div id="tp-total-records" class="text-xl font-black text-slate-900 tabular-nums">0</div>
+        </div>
+        <div class="rounded-2xl bg-amber-50 border border-amber-200 p-2.5">
+          <div class="text-[11px] font-bold text-amber-800">待同步筆數</div>
+          <div id="tp-unsynced-records" class="text-xl font-black text-amber-900 tabular-nums">0</div>
+        </div>
+      </div>
+
+      <div id="tp-gas-status" class="text-xs font-bold rounded-xl px-3 py-2 bg-slate-100 text-slate-700"></div>
+      <div id="tp-action-msg" class="hidden text-xs font-extrabold rounded-xl px-3 py-2 bg-emerald-50 border border-emerald-200 text-emerald-800"></div>
+
+      <div class="flex flex-col gap-2">
+        <button id="btn-tp-sync" type="button" class="tap-target w-full py-2.5 px-4 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-black text-sm shadow transition">
+          ☁️ 手動補傳至試算表
+        </button>
+        <button id="btn-tp-export" type="button" class="tap-target w-full py-2.5 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-sm shadow transition">
+          📥 一鍵匯出 CSV（UTF-8 BOM・Excel 不亂碼）
+        </button>
+        <button id="btn-tp-switch-user" type="button" class="tap-target w-full py-2.5 px-4 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 font-black text-sm transition">
+          🪪 切換學生代碼／訪客模式
+        </button>
+
+        <!-- 二次確認清除本機紀錄（絕不使用 confirm()） -->
+        <div class="pt-1 border-t border-slate-200 mt-1">
+          <button id="btn-tp-clear-step1" type="button" class="tap-target w-full py-2.5 px-4 rounded-2xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 font-black text-sm transition">
+            🗑️ 清除本機紀錄
+          </button>
+          <div id="tp-clear-confirm-box" class="hidden mt-2 p-3 rounded-2xl bg-amber-50 border-2 border-amber-400 flex flex-col gap-2">
+            <p class="text-xs font-black text-amber-950">⚠️ 確定要清除本機所有已存研究紀錄嗎？（請確認已匯出 CSV 或已上傳試算表）</p>
+            <div class="grid grid-cols-2 gap-2">
+              <button id="btn-tp-clear-cancel" type="button" class="tap-target py-2 rounded-xl bg-white border border-slate-300 font-extrabold text-xs text-slate-700">取消</button>
+              <button id="btn-tp-clear-confirm" type="button" class="tap-target py-2 rounded-xl bg-slate-800 hover:bg-slate-900 font-black text-xs text-white">確定清除</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- 主應用程式腳本（移多補少逆推互動引擎 + 毫秒級 14 欄研究紀錄）              -->
+  <!-- ===================================================================== -->
+  <script>
+    // 請教師部署 Google Apps Script 網頁應用程式後，將網址貼於下方引號內（留空則僅存本機）
+    const GAS_WEB_APP_URL = "";
+
+    // 本教材專用 localStorage 鍵名（避免與和差問題(一)～(五)資料衝突）
+    const STORAGE_KEY = "reverse_equalize_logs_v1";
+
+    // =========================================================================
+    // 視窗高度動態鎖定（100dvh + visualViewport，防止平板工具列遮擋）
+    // =========================================================================
+    function syncAppHeight() {
+      const h = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+      document.documentElement.style.setProperty("--app-h", `${Math.floor(h)}px`);
+    }
+    syncAppHeight();
+    window.addEventListener("resize", syncAppHeight);
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener("resize", syncAppHeight);
+    }
+
+    // =========================================================================
+    // 題庫定義
+    // 1 球類引導（具體球格，max 16 顆，刻意交替「已知較多」與「已知較少」）
+    // 2 球類隨機（比例線段，支援「已知較多 / 已知較少 / 混合」與難度切換）
+    // 3 生活多元（10 種生活情境，加入「方向辨識防混淆檢核」）
+    // =========================================================================
+    const GUIDED_PROBLEMS = [
+      {
+        id: "R1", icon: "🏀", itemName: "籃球", title: "籃球練習",
+        largeShort: "哥哥", smallShort: "弟弟",
+        large: 10, give: 2, unit: "顆",
+        knownType: "large", mentionOrder: "knownFirst"
+      },
+      {
+        id: "R2", icon: "⚽", itemName: "足球", title: "足球分組",
+        largeShort: "姊姊", smallShort: "妹妹",
+        large: 11, give: 3, unit: "顆",
+        knownType: "small", mentionOrder: "knownFirst"
+      },
+      {
+        id: "R3", icon: "⚾", itemName: "棒球", title: "棒球裝備",
+        largeShort: "小安", smallShort: "小晴",
+        large: 13, give: 3, unit: "顆",
+        knownType: "large", mentionOrder: "giveFirst"
+      },
+      {
+        id: "R4", icon: "🎾", itemName: "網球", title: "網球社團",
+        largeShort: "爸爸", smallShort: "小宇",
+        large: 12, give: 4, unit: "顆",
+        knownType: "small", mentionOrder: "giveFirst"
+      },
+      {
+        id: "R5", icon: "🏐", itemName: "排球", title: "排球箱子",
+        largeShort: "紅隊", smallShort: "藍隊",
+        large: 16, give: 4, unit: "顆",
+        knownType: "large", mentionOrder: "knownFirst"
+      },
+      {
+        id: "R6", icon: "🏓", itemName: "桌球", title: "桌球比賽",
+        largeShort: "老師", smallShort: "班長",
+        large: 16, give: 5, unit: "顆",
+        knownType: "small", mentionOrder: "knownFirst"
+      }
+    ];
+
+    const BALL_RANDOM_TEMPLATES = [
+      { key: "bball", icon: "🏀", itemName: "籃球", title: "體育館籃球", personA: "哥哥", personB: "弟弟" },
+      { key: "soccer", icon: "⚽", itemName: "足球", title: "操場足球袋", personA: "小翔", personB: "小庭" },
+      { key: "baseball", icon: "⚾", itemName: "棒球", title: "校隊棒球箱", personA: "隊長", personB: "隊員" },
+      { key: "tennis", icon: "🎾", itemName: "網球", title: "網球練習筒", personA: "姊姊", personB: "妹妹" },
+      { key: "volley", icon: "🏐", itemName: "排球", title: "排球社團", personA: "紅隊", personB: "藍隊" },
+      { key: "pingpong", icon: "🏓", itemName: "桌球", title: "桌球社比賽", personA: "小傑", personB: "小芸" },
+      { key: "marble", icon: "🔮", itemName: "彈珠", title: "彩繪玻璃彈珠", personA: "阿宏", personB: "阿凱" },
+      { key: "softball", icon: "🥎", itemName: "壘球", title: "體育課壘球", personA: "甲組", personB: "乙組" },
+      { key: "golf", icon: "⛳", itemName: "小白球", title: "推桿練習球", personA: "爸爸", personB: "媽媽" },
+      { key: "dodge", icon: "🔴", itemName: "躲避球", title: "下課躲避球", personA: "六年一班", personB: "六年二班" }
+    ];
+
+    const LIFE_TEMPLATES = [
+      { key: "stickers", icon: "🌟", itemName: "貼紙", verbGive: "給", title: "收集星星貼紙", personA: "小晴", personB: "小安", unit: "張", easySmalls: [6, 8, 10, 12], easyGives: [2, 3, 4, 5], hardSmalls: [14, 18, 20, 24], hardGives: [5, 6, 8, 10] },
+      { key: "candy", icon: "🍬", itemName: "糖果", verbGive: "分給", title: "分享水果糖果", personA: "姊姊", personB: "妹妹", unit: "顆", easySmalls: [5, 7, 9, 12], easyGives: [2, 3, 4, 5], hardSmalls: [15, 18, 22, 26], hardGives: [6, 7, 8, 10] },
+      { key: "books", icon: "📚", itemName: "故事書", verbGive: "搬給", title: "上下層書架", personA: "上層", personB: "下層", unit: "本", easySmalls: [6, 8, 10, 12], easyGives: [2, 3, 4, 5], hardSmalls: [14, 16, 20, 24], hardGives: [5, 6, 8, 10] },
+      { key: "money", icon: "💰", itemName: "零用錢", verbGive: "給", title: "兄妹零用錢", personA: "哥哥", personB: "弟弟", unit: "元", easySmalls: [20, 30, 40, 50], easyGives: [10, 15, 20, 25], hardSmalls: [60, 80, 100, 120], hardGives: [20, 30, 40, 50] },
+      { key: "apples", icon: "🍎", itemName: "蘋果", verbGive: "拿給", title: "兩籃紅蘋果", personA: "大籃", personB: "小籃", unit: "顆", easySmalls: [6, 8, 10, 11], easyGives: [2, 3, 4, 5], hardSmalls: [14, 18, 20, 24], hardGives: [6, 7, 8, 10] },
+      { key: "origami", icon: "🕊️", itemName: "紙鶴", verbGive: "送給", title: "摺幸運紙鶴", personA: "小芳", personB: "小豪", unit: "隻", easySmalls: [8, 10, 12, 14], easyGives: [2, 3, 4, 6], hardSmalls: [16, 20, 24, 28], hardGives: [6, 8, 10, 12] },
+      { key: "water", icon: "🧃", itemName: "果汁", verbGive: "倒給", title: "兩個果汁壺", personA: "甲壺", personB: "乙壺", unit: "毫升", easySmalls: [100, 150, 200], easyGives: [30, 40, 50, 60], hardSmalls: [200, 250, 300], hardGives: [50, 70, 80, 100] },
+      { key: "ribbon", icon: "🎀", itemName: "彩帶", verbGive: "剪給", title: "紅藍兩條彩帶", personA: "紅彩帶", personB: "藍彩帶", unit: "公分", easySmalls: [12, 15, 18, 20], easyGives: [3, 4, 5, 6], hardSmalls: [20, 25, 30, 35], hardGives: [6, 8, 10, 12] },
+      { key: "cookie", icon: "🍪", itemName: "餅乾", verbGive: "給", title: "野餐餅乾盒", personA: "第一組", personB: "第二組", unit: "片", easySmalls: [8, 10, 12, 15], easyGives: [2, 3, 4, 5], hardSmalls: [16, 20, 24, 28], hardGives: [6, 8, 10, 12] },
+      { key: "cards", icon: "🃏", itemName: "遊戲卡", verbGive: "分給", title: "桌遊獎勵卡", personA: "小翔", personB: "小樂", unit: "張", easySmalls: [7, 9, 10, 12], easyGives: [2, 3, 4, 6], hardSmalls: [14, 16, 20, 24], hardGives: [6, 7, 8, 10] }
+    ];
+
+    // 建置標準題目物件（計算齊平量 avg、兩量差 diff、已知量與未知目標量）
+    function buildProblem(cfg) {
+      const give = cfg.give;
+      const large = cfg.large !== undefined ? cfg.large : cfg.small + give * 2;
+      const small = cfg.small !== undefined ? cfg.small : large - give * 2;
+      const avg = small + give; // 等同 large - give
+      const diff = give * 2;    // 關鍵核心：兩量差額永遠是給出去的 2 份
+      const knownType = cfg.knownType; // "large" | "small"
+      const targetType = knownType === "large" ? "small" : "large";
+      const knownName = knownType === "large" ? cfg.largeShort : cfg.smallShort;
+      const unknownName = targetType === "large" ? cfg.largeShort : cfg.smallShort;
+      const knownVal = knownType === "large" ? large : small;
+      const targetVal = targetType === "large" ? large : small;
+
+      return {
+        ...cfg,
+        verbGive: cfg.verbGive || "給",
+        large,
+        small,
+        give,
+        avg,
+        diff,
+        knownType,
+        targetType,
+        knownName,
+        unknownName,
+        knownVal,
+        targetVal
+      };
+    }
+
+    // =========================================================================
+    // 全域狀態管理
+    // =========================================================================
+    const state = {
+      mode: "guest",           // "formal" | "guest"
+      studentId: "",
+      activeTab: "1",          // "1" | "2" | "3" | "4"
+      guidedIndex: 0,
+      guidedDone: {},          // { R1: true, ... }
+      tab2TypeFilter: "mix",   // "large" | "small" | "mix"
+      tab2DiffFilter: "mix",   // "easy" | "hard" | "mix"
+      tab3Filter: "mix",       // "large" | "small" | "mix"
+      randomCount: { "2": 1, "3": 1 },
+      lastTemplateKey: { "2": "", "3": "" },
+
+      // 視角切換：預設 "overview"（看全部），可切至 "zoom"（放大特寫操作）
+      viewMode: "overview",
+
+      // 當前題目與三步驟對稱操作狀態
+      // ① step1Moved: 已知者「送出 g（已知大）」或「收下 g（已知小）」到達齊平狀態
+      // ① avgConfirmed: 學生輸入並確認齊平後的數量 M
+      // ② otherAligned: 另一人對齊齊平線段 M
+      // ③ step3Done: 退還 g（已知大→還原小）或補還 g（已知小→還原大）
+      // ③ dirConfirmed:（Tab 3 專屬）防混淆檢核：另一人原本比較多／比較少？
+      // ③ finalConfirmed: 輸入並確認另一人原本量
+      problem: null,
+      step1Moved: false,
+      userAvg: null,
+      avgConfirmed: false,
+      showingMisconception: false, // 迷思反例視覺動畫（「如果只變一次就停在 M？」）
+      otherAligned: false,
+      step3Done: false,
+      dirPicked: null,             // "less" | "more"
+      dirConfirmed: false,
+      userFinal: null,
+      finalConfirmed: false,
+
+      // 非阻斷式前置檢核（選填）
+      preDir: "",                  // "比已知更多" | "比已知更少"
+      preGuess: "",                // "給的 1 份" | "給的 2 份" | "比 2 份更多"
+
+      // 觀察紀錄表彙整
+      completedObservations: [],
+
+      // 撤銷堆疊
+      historyStack: [],
+
+      // 觸控數字鍵盤目標
+      keypadTarget: "avg",         // "avg" | "final"
+      keypadBuffer: "",
+
+      // 位值色塊目前顯示對象
+      pvLabel: "尚未操作",
+      pvValue: null,
+
+      // 單題毫秒級研究紀錄追蹤器
+      trialMeta: {
+        trialId: "",
+        startTimePerf: 0,
+        firstActionPerf: null,
+        lastActionPerf: null,
+        maxPauseMs: 0,
+        dragCount: 0,
+        dragTotalMs: 0,
+        undoCount: 0,
+        resetCount: 0,
+        hintCount: 0,
+        misconTestCount: 0,
+        predictionChoice: "",
+        events: []
+      }
+    };
+
+    // =========================================================================
+    // 毫秒級研究紀錄模組（14 欄 + performance.now() + 斷網自動補傳）
+    // =========================================================================
+    function loadStoredRecords() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        return raw ? JSON.parse(raw) : [];
+      } catch (_) {
+        return [];
+      }
+    }
+
+    function saveStoredRecords(records) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+      } catch (_) {}
+    }
+
+    function getUnitModeLabel() {
+      if (state.activeTab === "1") return "逆推移多補少_球類引導";
+      if (state.activeTab === "2") return "逆推移多補少_球類隨機";
+      if (state.activeTab === "3") return "逆推移多補少_生活多元";
+      return "逆推移多補少_觀察紀錄表";
+    }
+
+    function startTrialTracking(trialId) {
+      const now = performance.now();
+      state.trialMeta = {
+        trialId,
+        startTimePerf: now,
+        firstActionPerf: null,
+        lastActionPerf: now,
+        maxPauseMs: 0,
+        dragCount: 0,
+        dragTotalMs: 0,
+        undoCount: 0,
+        resetCount: 0,
+        hintCount: 0,
+        misconTestCount: 0,
+        predictionChoice: "",
+        events: [
+          { t: 0, type: "trial_start", el: getUnitModeLabel(), detail: trialId }
+        ]
+      };
+    }
+
+    function logEvent(type, el, detail = "", customPerf = null) {
+      if (state.mode !== "formal") return;
+      const now = customPerf !== null ? customPerf : performance.now();
+      const relMs = Math.max(0, Math.round(now - state.trialMeta.startTimePerf));
+
+      if (type !== "trial_start") {
+        if (state.trialMeta.firstActionPerf === null) {
+          state.trialMeta.firstActionPerf = now;
+        }
+        if (state.trialMeta.lastActionPerf !== null) {
+          const pause = Math.max(0, Math.round(now - state.trialMeta.lastActionPerf));
+          if (pause > state.trialMeta.maxPauseMs) {
+            state.trialMeta.maxPauseMs = pause;
+          }
+        }
+        state.trialMeta.lastActionPerf = now;
+      }
+
+      state.trialMeta.events.push({ t: relMs, type, el, detail: String(detail) });
+    }
+
+    function recordDragSpan(startPerf, endPerf, el, detail = "") {
+      if (state.mode !== "formal") return;
+      const dur = Math.max(0, Math.round(endPerf - startPerf));
+      state.trialMeta.dragCount += 1;
+      state.trialMeta.dragTotalMs += dur;
+      logEvent("drag_end", el, `${detail}|dur_${dur}ms`, endPerf);
+    }
+
+    function finalizeAndStoreRecord(isCorrect, verifyDetail = "") {
+      if (state.mode !== "formal") return; // 訪客模式絕不寫入、絕不上傳
+
+      const now = performance.now();
+      logEvent("verify", "final_verify", `${isCorrect ? "ok" : "retry"}|${verifyDetail}`, now);
+
+      const m = state.trialMeta;
+      const totalRtMs = Math.max(0, Math.round(now - m.startTimePerf));
+      const firstLatencyMs = m.firstActionPerf !== null
+        ? Math.max(0, Math.round(m.firstActionPerf - m.startTimePerf))
+        : totalRtMs;
+      const avgDragMs = m.dragCount > 0 ? Math.round(m.dragTotalMs / m.dragCount) : 0;
+
+      // 嚴格對應 14 欄雙層研究資料結構
+      const payload = {
+        timestamp: new Date().toISOString(),
+        student_id: state.studentId,
+        unit_mode: getUnitModeLabel(),
+        trial_id: m.trialId,
+        total_rt_ms: totalRtMs,
+        first_action_latency_ms: firstLatencyMs,
+        drag_count: m.dragCount,
+        avg_drag_ms: avgDragMs,
+        max_pause_ms: m.maxPauseMs,
+        undo_count: m.undoCount,
+        reset_count: m.resetCount,
+        prediction_choice: m.predictionChoice || "",
+        is_correct: isCorrect ? 1 : 0,
+        event_log_json: JSON.stringify(m.events)
+      };
+
+      const records = loadStoredRecords();
+      records.push({ ...payload, synced: false });
+      saveStoredRecords(records);
+
+      syncUnsyncedRecords();
+    }
+
+    async function syncUnsyncedRecords() {
+      if (!GAS_WEB_APP_URL || !GAS_WEB_APP_URL.trim()) return { attempted: 0, sent: 0 };
+      if (!navigator.onLine) return { attempted: 0, sent: 0 };
+
+      const records = loadStoredRecords();
+      let attempted = 0;
+      let sent = 0;
+
+      for (let i = 0; i < records.length; i++) {
+        if (records[i].synced) continue;
+        attempted += 1;
+        const { synced, ...payload } = records[i];
+        try {
+          await fetch(GAS_WEB_APP_URL.trim(), {
+            method: "POST",
+            mode: "no-cors",
+            headers: { "Content-Type": "text/plain;charset=utf-8" },
+            body: JSON.stringify(payload)
+          });
+          records[i].synced = true;
+          sent += 1;
+        } catch (_) {
+          // 離線或失敗時保留 synced: false，待連線恢復自動補傳
+        }
+      }
+
+      if (sent > 0) saveStoredRecords(records);
+      return { attempted, sent };
+    }
+
+    window.addEventListener("online", () => {
+      syncUnsyncedRecords();
+    });
+
+    // =========================================================================
+    // 題目產生與載入（確保三段比例清晰好拖曳）
+    // =========================================================================
+    function pickRandom(arr) {
+      return arr[Math.floor(Math.random() * arr.length)];
+    }
+
+    function generateProblemForTab(tab) {
+      if (tab === "1") {
+        const raw = GUIDED_PROBLEMS[state.guidedIndex];
+        return buildProblem({
+          ...raw,
+          isConcrete: true,
+          trialId: `${raw.id}_${raw.knownType}_g${raw.give}_${raw.large}vs${raw.small}`
+        });
+      }
+
+      if (tab === "2") {
+        const pool = BALL_RANDOM_TEMPLATES.filter(t => t.key !== state.lastTemplateKey["2"]);
+        const tpl = pickRandom(pool);
+        state.lastTemplateKey["2"] = tpl.key;
+
+        const knownType = state.tab2TypeFilter === "mix"
+          ? (Math.random() < 0.5 ? "large" : "small")
+          : state.tab2TypeFilter;
+
+        const isHard = state.tab2DiffFilter === "hard" || (state.tab2DiffFilter === "mix" && Math.random() < 0.45);
+        const smallChoices = isHard ? [10, 12, 14, 15, 16, 18, 20, 24] : [4, 5, 6, 7, 8, 9, 10, 12];
+        const giveChoices = isHard ? [5, 6, 7, 8, 9, 10, 12] : [2, 3, 4, 5, 6];
+
+        // 篩選視覺比例清楚的組合：每份轉移量至少佔大條 14%，且小條至少佔大條 25%
+        let s = 8, g = 3;
+        for (let guard = 0; guard < 40; guard++) {
+          const cs = pickRandom(smallChoices);
+          const cg = pickRandom(giveChoices);
+          const cl = cs + cg * 2;
+          if (cg / cl >= 0.14 && cs / cl >= 0.25) {
+            s = cs; g = cg; break;
+          }
+        }
+
+        const swapNames = Math.random() < 0.5;
+        const largeShort = swapNames ? tpl.personB : tpl.personA;
+        const smallShort = swapNames ? tpl.personA : tpl.personB;
+        const mentionOrder = Math.random() < 0.5 ? "knownFirst" : "giveFirst";
+
+        return buildProblem({
+          id: `BR-${tpl.key}-${state.randomCount["2"]}`,
+          trialId: `BR-${tpl.key}-${state.randomCount["2"]}_${knownType}_g${g}_${s + g * 2}vs${s}`,
+          icon: tpl.icon,
+          itemName: tpl.itemName,
+          title: tpl.title,
+          largeShort,
+          smallShort,
+          small: s,
+          give: g,
+          unit: "顆",
+          knownType,
+          mentionOrder,
+          isConcrete: false
+        });
+      }
+
+      // Tab 3 生活多元
+      const pool = LIFE_TEMPLATES.filter(t => t.key !== state.lastTemplateKey["3"]);
+      const tpl = pickRandom(pool);
+      state.lastTemplateKey["3"] = tpl.key;
+
+      const knownType = state.tab3Filter === "mix"
+        ? (Math.random() < 0.5 ? "large" : "small")
+        : state.tab3Filter;
+
+      const useHard = Math.random() < 0.45;
+      const smalls = useHard ? tpl.hardSmalls : tpl.easySmalls;
+      const gives = useHard ? tpl.hardGives : tpl.easyGives;
+
+      let s = smalls[0], g = gives[0];
+      for (let guard = 0; guard < 40; guard++) {
+        const cs = pickRandom(smalls);
+        const cg = pickRandom(gives);
+        const cl = cs + cg * 2;
+        if (cg / cl >= 0.13 && cs / cl >= 0.24) {
+          s = cs; g = cg; break;
+        }
+      }
+
+      const swapNames = Math.random() < 0.5;
+      const largeShort = swapNames ? tpl.personB : tpl.personA;
+      const smallShort = swapNames ? tpl.personA : tpl.personB;
+      const mentionOrder = Math.random() < 0.5 ? "knownFirst" : "giveFirst";
+
+      return buildProblem({
+        id: `LF-${tpl.key}-${state.randomCount["3"]}`,
+        trialId: `LF-${tpl.key}-${state.randomCount["3"]}_${knownType}_g${g}_${s + g * 2}vs${s}`,
+        icon: tpl.icon,
+        itemName: tpl.itemName,
+        verbGive: tpl.verbGive,
+        title: tpl.title,
+        largeShort,
+        smallShort,
+        small: s,
+        give: g,
+        unit: tpl.unit,
+        knownType,
+        mentionOrder,
+        isConcrete: false
+      });
+    }
+
+    function loadProblem(tab = state.activeTab) {
+      state.historyStack = [];
+      clearHintsAndBanner();
+
+      state.problem = generateProblemForTab(tab);
+      state.step1Moved = false;
+      state.userAvg = null;
+      state.avgConfirmed = false;
+      state.showingMisconception = false;
+      state.otherAligned = false;
+      state.step3Done = false;
+      state.dirPicked = null;
+      state.dirConfirmed = tab !== "3"; // Tab 3 必須完成方向防混淆辨識檢核
+      state.userFinal = null;
+      state.finalConfirmed = false;
+      state.preDir = "";
+      state.preGuess = "";
+      state.pvLabel = `已知（${state.problem.knownName}）`;
+      state.pvValue = state.problem.knownVal;
+
+      startTrialTracking(state.problem.trialId);
+      renderAll();
+    }
+
+    function switchTab(tab) {
+      state.activeTab = tab;
+      if (tab === "4") {
+        renderAll();
+        return;
+      }
+      loadProblem(tab);
+    }
+
+    // =========================================================================
+    // 撤銷（Undo）與重置（Reset）
+    // =========================================================================
+    function pushSnapshot() {
+      state.historyStack.push({
+        step1Moved: state.step1Moved,
+        userAvg: state.userAvg,
+        avgConfirmed: state.avgConfirmed,
+        showingMisconception: state.showingMisconception,
+        otherAligned: state.otherAligned,
+        step3Done: state.step3Done,
+        dirPicked: state.dirPicked,
+        dirConfirmed: state.dirConfirmed,
+        userFinal: state.userFinal,
+        finalConfirmed: state.finalConfirmed,
+        pvLabel: state.pvLabel,
+        pvValue: state.pvValue
+      });
+      if (state.historyStack.length > 40) state.historyStack.shift();
+    }
+
+    function performUndo() {
+      if (state.historyStack.length === 0) return;
+      const prev = state.historyStack.pop();
+      state.trialMeta.undoCount += 1;
+      logEvent("undo", "btn_undo", state.problem ? state.problem.trialId : "");
+      Object.assign(state, prev);
+      clearHintsAndBanner();
+      renderAll();
+    }
+
+    function performReset() {
+      if (!state.problem) return;
+      pushSnapshot();
+      state.trialMeta.resetCount += 1;
+      logEvent("reset", "btn_reset", state.problem.trialId);
+      state.step1Moved = false;
+      state.userAvg = null;
+      state.avgConfirmed = false;
+      state.showingMisconception = false;
+      state.otherAligned = false;
+      state.step3Done = false;
+      state.dirPicked = null;
+      state.dirConfirmed = state.activeTab !== "3";
+      state.userFinal = null;
+      state.finalConfirmed = false;
+      state.pvLabel = `已知（${state.problem.knownName}）`;
+      state.pvValue = state.problem.knownVal;
+      clearHintsAndBanner();
+      renderAll();
+    }
+
+    // =========================================================================
+    // 光暈提示與正向回饋橫幅（全程不使用否定詞）
+    // =========================================================================
+    function clearHintsAndBanner() {
+      document.querySelectorAll(".glow-hint").forEach(el => el.classList.remove("glow-hint"));
+      const banner = document.getElementById("feedback-banner");
+      if (banner) banner.classList.add("hidden");
+    }
+
+    function glowEl(id) {
+      const el = document.getElementById(id);
+      if (el) {
+        el.classList.add("glow-hint");
+        el.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }
+    }
+
+    function showBanner(text, type = "hint") {
+      const banner = document.getElementById("feedback-banner");
+      const textEl = document.getElementById("feedback-banner-text");
+      if (!banner || !textEl) return;
+
+      const styles = {
+        hint: "bg-amber-50 border-amber-400 text-amber-950",
+        encourage: "bg-blue-50 border-blue-400 text-blue-950",
+        success: "bg-emerald-50 border-emerald-400 text-emerald-950",
+        curious: "bg-purple-50 border-purple-400 text-purple-950"
+      };
+      banner.className = `shrink-0 rounded-2xl border-2 px-3.5 py-2.5 text-sm font-extrabold flex items-center justify-between gap-2 shadow-sm ${styles[type] || styles.hint}`;
+      textEl.textContent = text;
+      banner.classList.remove("hidden");
+    }
+
+    function getCurrentStepNumber() {
+      if (!state.avgConfirmed) return 1;
+      if (!state.otherAligned) return 2;
+      return 3;
+    }
+
+    function triggerHint() {
+      if (state.activeTab === "4" || !state.problem) return;
+      clearHintsAndBanner();
+      state.trialMeta.hintCount += 1;
+      logEvent("tap", "btn_hint", `step_${getCurrentStepNumber()}`);
+      const p = state.problem;
+      const isLarge = p.knownType === "large";
+
+      if (state.showingMisconception) {
+        glowEl("btn-cancel-miscon");
+        showBanner("✨ 看到了嗎？如果停在齊平量，送出或收到那一份之後反而不一樣囉！先按「↩️ 收回來」繼續往下做！", "curious");
+        return;
+      }
+
+      if (!state.step1Moved) {
+        if (isLarge) {
+          glowEl("transfer-block-step1");
+          glowEl("tray-drop-zone");
+          showBanner(`✨ 先把「${p.largeShort}」要${p.verbGive}${p.smallShort}的那一份（${p.give} ${p.unit}）移到「📦 暫存托盤」（拖曳或點擊都可以）！`, "hint");
+        } else {
+          glowEl("tray-transfer-block");
+          glowEl("small-receive-slot");
+          showBanner(`✨ 先把托盤裡收到的那一份（${p.give} ${p.unit}）放進「${p.smallShort}」右邊的虛線框（拖曳或點擊都可以）！`, "hint");
+        }
+      } else if (!state.avgConfirmed) {
+        glowEl("btn-input-avg");
+        showBanner(isLarge
+          ? `✨ ${p.largeShort} 原本 ${p.large} ${p.unit}，送出 ${p.give} ${p.unit} 後剩下多少呢？點選「齊平後每人：？ ${p.unit} ⌨️」填入數字！`
+          : `✨ ${p.smallShort} 原本 ${p.small} ${p.unit}，收到 ${p.give} ${p.unit} 後變成多少呢？點選「齊平後每人：？ ${p.unit} ⌨️」填入數字！`,
+        "hint");
+      } else if (!state.otherAligned) {
+        glowEl("btn-align-other");
+        showBanner(`✨ 現在兩人一樣多了（都是 ${p.avg} ${p.unit}）！點選「🤝 讓${p.unknownName}對齊齊平量」把另一排畫出來！`, "hint");
+      } else if (!state.step3Done) {
+        if (isLarge) {
+          glowEl("small-received-block");
+          glowEl("tray-drop-zone");
+          showBanner(`✨ 這個齊平量裡面包含了「剛收到的 ${p.give} ${p.unit}」！把它拖回（或點開）暫存托盤，就能看見${p.smallShort}原本有多少囉！`, "hint");
+        } else {
+          glowEl("small-to-large-block");
+          glowEl("large-restore-slot");
+          showBanner(`✨ 把「${p.smallShort}」右邊這唯一一份實心 ${p.give} ${p.unit} 拖上去（或點擊）還給「${p.largeShort}」！${p.smallShort}原地會留下半透明預期遮罩喔！`, "hint");
+        }
+      } else if (state.activeTab === "3" && !state.dirConfirmed) {
+        glowEl("dir-question-line");
+        glowEl("step3-card");
+        showBanner(`✨ 停一下！再看一次對齊圖：${p.unknownName}原本比${p.knownName}「更多」還是「更少」呢？`, "hint");
+      } else {
+        glowEl("btn-input-final");
+        showBanner(`✨ 最後一步！看清楚還原後的「${p.unknownName}」，點選綠色答案按鈕填入原本的數量吧！`, "hint");
+      }
+    }
+
+    // =========================================================================
+    // 總渲染入口
+    // =========================================================================
+    function renderAll() {
+      renderHeaderTabs();
+      const isLogPage = state.activeTab === "4";
+      document.getElementById("main-workspace").classList.toggle("hidden", isLogPage);
+      document.getElementById("observation-log-page").classList.toggle("hidden", !isLogPage);
+
+      if (isLogPage) {
+        renderObservationLogPage();
+        renderBottomDockForLog();
+        return;
+      }
+
+      renderLeftPanel();
+      renderStageWorkspace();
+      renderBottomDock();
+    }
+
+    function renderHeaderTabs() {
+      document.querySelectorAll(".mode-tab").forEach(btn => {
+        const active = btn.dataset.tab === state.activeTab;
+        btn.className = active
+          ? "mode-tab tap-target px-2.5 sm:px-3 py-1.5 rounded-xl font-black text-xs sm:text-sm border-2 transition whitespace-nowrap bg-indigo-600 text-white border-indigo-700 shadow-sm"
+          : "mode-tab tap-target px-2.5 sm:px-3 py-1.5 rounded-xl font-extrabold text-xs sm:text-sm border-2 transition whitespace-nowrap bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-300";
+      });
+    }
+
+    // =========================================================================
+    // 左側面板渲染：情境卡 + 非阻斷前置檢核 + 獨立色彩數量卡 + 位值色塊同步卡
+    // =========================================================================
+    function renderLeftPanel() {
+      const p = state.problem;
+      if (!p) return;
+
+      const badge = document.getElementById("trial-badge");
+      const prevBtn = document.getElementById("btn-prev-trial");
+      const nextBtn = document.getElementById("btn-next-trial");
+      const dotsBar = document.getElementById("guided-dots-bar");
+      const filterBar = document.getElementById("random-filter-bar");
+
+      if (state.activeTab === "1") {
+        badge.textContent = `球類引導・第 ${state.guidedIndex + 1} / ${GUIDED_PROBLEMS.length} 題`;
+        prevBtn.classList.remove("hidden");
+        prevBtn.disabled = state.guidedIndex === 0;
+        nextBtn.textContent = state.guidedIndex < GUIDED_PROBLEMS.length - 1 ? "下一題 ▶" : "進入球類隨機 ▶";
+        dotsBar.classList.remove("hidden");
+        filterBar.classList.add("hidden");
+
+        dotsBar.innerHTML = GUIDED_PROBLEMS.map((item, idx) => {
+          const isCur = idx === state.guidedIndex;
+          const isDone = !!state.guidedDone[item.id];
+          const typeTag = item.knownType === "large" ? "大" : "小";
+          return `
+            <button type="button" data-gidx="${idx}" class="guided-dot tap-target w-9 h-9 rounded-full font-black text-xs border-2 transition flex flex-col items-center justify-center leading-none ${
+              isCur
+                ? "bg-indigo-600 text-white border-indigo-700 shadow"
+                : isDone
+                  ? "bg-emerald-100 text-emerald-800 border-emerald-400"
+                  : "bg-slate-100 text-slate-600 border-slate-300 hover:bg-slate-200"
+            }" title="已知${typeTag}">
+              <span>${isDone ? "✓" : idx + 1}</span>
+              <span class="text-[8px] opacity-85">${typeTag}</span>
+            </button>
+          `;
+        }).join("");
+
+        dotsBar.querySelectorAll(".guided-dot").forEach(btn => {
+          btn.addEventListener("click", () => {
+            state.guidedIndex = Number(btn.dataset.gidx);
+            loadProblem("1");
+          });
+        });
+      } else {
+        const curNum = state.randomCount[state.activeTab];
+        badge.textContent = state.activeTab === "2" ? `球類隨機・第 ${curNum} 題` : `生活多元・第 ${curNum} 題`;
+        prevBtn.classList.add("hidden");
+        nextBtn.textContent = "🎲 換新題";
+        dotsBar.classList.add("hidden");
+        filterBar.classList.remove("hidden");
+
+        const typeFilters = state.activeTab === "2"
+          ? [
+              { k: "large", lbl: "已知較多" },
+              { k: "small", lbl: "已知較少" },
+              { k: "mix", lbl: "混合" }
+            ]
+          : [
+              { k: "large", lbl: "專練「已知較多」" },
+              { k: "small", lbl: "專練「已知較少」" },
+              { k: "mix", lbl: "混合" }
+            ];
+        const curType = state.activeTab === "2" ? state.tab2TypeFilter : state.tab3Filter;
+
+        let html = `<div class="flex flex-wrap items-center gap-1.5"><span class="text-[11px] font-black text-slate-500">題型：</span>` +
+          typeFilters.map(f => {
+            const act = f.k === curType;
+            return `<button type="button" data-tfk="${f.k}" class="dyn-type-pill px-2.5 py-1 rounded-full text-xs font-black border-2 transition ${
+              act ? "bg-amber-500 text-white border-amber-600 shadow-sm" : "bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-300"
+            }">${f.lbl}</button>`;
+          }).join("") + `</div>`;
+
+        if (state.activeTab === "2") {
+          const diffs = [
+            { k: "easy", lbl: "基礎" },
+            { k: "hard", lbl: "進階" },
+            { k: "mix", lbl: "混合" }
+          ];
+          html += `<div class="flex flex-wrap items-center gap-1.5"><span class="text-[11px] font-black text-slate-500">難度：</span>` +
+            diffs.map(f => {
+              const act = f.k === state.tab2DiffFilter;
+              return `<button type="button" data-dfk="${f.k}" class="dyn-diff-pill px-2.5 py-0.5 rounded-full text-[11px] font-black border-2 transition ${
+                act ? "bg-indigo-600 text-white border-indigo-700 shadow-sm" : "bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-300"
+              }">${f.lbl}</button>`;
+            }).join("") + `</div>`;
+        }
+
+        filterBar.innerHTML = html;
+
+        filterBar.querySelectorAll(".dyn-type-pill").forEach(pill => {
+          pill.addEventListener("click", () => {
+            if (state.activeTab === "2") state.tab2TypeFilter = pill.dataset.tfk;
+            else state.tab3Filter = pill.dataset.tfk;
+            loadProblem(state.activeTab);
+          });
+        });
+        filterBar.querySelectorAll(".dyn-diff-pill").forEach(pill => {
+          pill.addEventListener("click", () => {
+            state.tab2DiffFilter = pill.dataset.dfk;
+            loadProblem("2");
+          });
+        });
+      }
+
+      // 情境故事文字（依 mentionOrder 交錯呈現，避免機械抓第一個數字）
+      const lineKnown = p.knownType === "large"
+        ? `<div><strong class="text-slate-900">${p.largeShort}</strong> 原本有 <strong class="text-indigo-800 font-black tabular-nums">${p.large} ${p.unit}</strong>${p.itemName}</div>`
+        : `<div><strong class="text-slate-900">${p.smallShort}</strong> 原本有 <strong class="text-blue-800 font-black tabular-nums">${p.small} ${p.unit}</strong>${p.itemName}</div>`;
+
+      const lineTransfer = `<div><strong class="text-slate-900">${p.largeShort}</strong> ${p.verbGive} <strong class="text-slate-900">${p.smallShort}</strong> <strong class="text-amber-800 font-black tabular-nums">${p.give} ${p.unit}</strong>後，兩人就一樣多</div>`;
+
+      const storyBody = p.mentionOrder === "knownFirst"
+        ? `${lineKnown}${lineTransfer}`
+        : `${lineTransfer}${lineKnown}`;
+
+      const knownBadge = p.knownType === "large"
+        ? `<span class="px-2 py-0.5 rounded-full text-[11px] font-black bg-indigo-100 text-indigo-900">已知較多</span>`
+        : `<span class="px-2 py-0.5 rounded-full text-[11px] font-black bg-blue-100 text-blue-900">已知較少</span>`;
+
+      document.getElementById("problem-prompt").innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-1.5">
+          <div class="flex items-center gap-1.5 text-base sm:text-lg font-black text-slate-900">
+            <span>${p.icon}</span><span>${p.title}</span>
+          </div>
+          ${knownBadge}
+        </div>
+        <div class="mt-2 rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 flex flex-col gap-1 text-xs sm:text-sm">
+          ${storyBody}
+          <div id="dir-question-line" class="pt-1.5 mt-0.5 border-t border-slate-200 rounded-lg px-1 -mx-1 font-black text-slate-900 leading-snug">
+            ❓ 請問：<span class="text-emerald-800 bg-emerald-50 px-1.5 py-0.5 rounded-lg">${p.unknownName}原本有多少${p.unit}</span>？
+          </div>
+        </div>
+      `;
+
+      // 非阻斷式前置檢核
+      const predTag = document.getElementById("pred-chosen-tag");
+      predTag.classList.toggle("hidden", !state.preDir && !state.preGuess);
+      document.getElementById("precheck-dir-label").textContent = `圈一圈：「${p.unknownName}」原本比「${p.knownName}」？`;
+
+      const dirBtns = document.getElementById("precheck-dir-btns");
+      const dirOpts = ["原本比較少", "原本比較多"];
+      dirBtns.innerHTML = dirOpts.map(opt => {
+        const sel = state.preDir === opt;
+        return `
+          <button type="button" data-pd="${opt}" class="pre-dir-btn tap-target px-2.5 py-1.5 rounded-xl border-2 text-xs font-extrabold transition ${
+            sel ? "bg-amber-500 text-white border-amber-600 shadow-sm" : "bg-white hover:bg-amber-100 text-slate-800 border-amber-300"
+          }">${opt}</button>
+        `;
+      }).join("");
+      dirBtns.querySelectorAll(".pre-dir-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          state.preDir = btn.dataset.pd;
+          state.trialMeta.predictionChoice = `方向:${state.preDir}|相差:${state.preGuess}`;
+          logEvent("predict", "precheck_dir", state.preDir);
+          renderLeftPanel();
+        });
+      });
+
+      const guessBtns = document.getElementById("precheck-guess-btns");
+      const guessOpts = ["給的 1 份", "給的 2 份", "比 2 份更多"];
+      guessBtns.innerHTML = guessOpts.map(g => {
+        const sel = state.preGuess === g;
+        return `
+          <button type="button" data-pg="${g}" class="pre-guess-btn tap-target px-2.5 py-1.5 rounded-xl border-2 text-xs font-extrabold transition ${
+            sel ? "bg-amber-500 text-white border-amber-600 shadow-sm" : "bg-white hover:bg-amber-100 text-slate-800 border-amber-300"
+          }">${g}</button>
+        `;
+      }).join("");
+      guessBtns.querySelectorAll(".pre-guess-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          state.preGuess = btn.dataset.pg;
+          state.trialMeta.predictionChoice = `方向:${state.preDir}|相差:${state.preGuess}`;
+          logEvent("predict", "precheck_guess", state.preGuess);
+          renderLeftPanel();
+        });
+      });
+
+      // 同步表徵獨立色彩數量卡（全程不含任何加減乘除等號算式！）
+      const cardsGrid = document.getElementById("sync-cards-grid");
+      cardsGrid.innerHTML = `
+        <div class="rounded-xl ${p.knownType === "large" ? "bg-indigo-50 border-indigo-300" : "bg-blue-50 border-blue-300"} border-2 py-1.5 px-1.5">
+          <div class="text-[10px] font-bold ${p.knownType === "large" ? "text-indigo-700" : "text-blue-700"}">已知原本（${p.knownName}）</div>
+          <div class="text-base sm:text-lg font-black ${p.knownType === "large" ? "text-indigo-900" : "text-blue-900"} tabular-nums">${p.knownVal} ${p.unit}</div>
+        </div>
+        <div class="rounded-xl bg-amber-50 border-2 border-amber-400 py-1.5 px-1.5">
+          <div class="text-[10px] font-bold text-amber-800">${p.verbGive}對方（1 份）</div>
+          <div class="text-base sm:text-lg font-black text-amber-900 tabular-nums">${p.give} ${p.unit}</div>
+        </div>
+        <div class="rounded-xl ${state.avgConfirmed ? "bg-teal-50 border-teal-500" : "bg-slate-50 border-slate-200"} border-2 py-1.5 px-1.5">
+          <div class="text-[10px] font-bold ${state.avgConfirmed ? "text-teal-800" : "text-slate-500"}">${p.knownType === "small" ? "預期齊平（每人）" : "齊平後（每人）"}</div>
+          <div class="text-base sm:text-lg font-black ${state.avgConfirmed ? "text-teal-900" : "text-slate-400"} tabular-nums">${state.avgConfirmed ? `${p.avg} ${p.unit}` : "？"}</div>
+        </div>
+        <div class="rounded-xl ${state.finalConfirmed ? "bg-purple-50 border-purple-400" : "bg-slate-50 border-slate-200"} border-2 py-1.5 px-1.5">
+          <div class="text-[10px] font-bold ${state.finalConfirmed ? "text-purple-800" : "text-slate-500"}">兩量相差（2 份）</div>
+          <div class="text-base sm:text-lg font-black ${state.finalConfirmed ? "text-purple-900" : "text-slate-400"} tabular-nums">${state.finalConfirmed ? `${p.diff} ${p.unit}` : "？"}</div>
+        </div>
+        <div class="col-span-2 rounded-xl ${state.finalConfirmed ? "bg-emerald-50 border-emerald-500" : "bg-slate-50 border-slate-200"} border-2 py-1.5 px-2 flex items-center justify-between">
+          <span class="text-[11px] font-bold ${state.finalConfirmed ? "text-emerald-800" : "text-slate-500"}">要求原本（${p.unknownName}）</span>
+          <span class="text-base sm:text-lg font-black ${state.finalConfirmed ? "text-emerald-900" : "text-slate-400"} tabular-nums">${state.finalConfirmed ? `${p.targetVal} ${p.unit}` : "？"}</span>
+        </div>
+      `;
+
+      renderPlaceValueCard();
+    }
+
+    // 位值色塊同步卡（千紫 #7c3aed、百綠 #059669、十紅 #dc2626、個藍 #2563eb）
+    function renderPlaceValueCard() {
+      const lbl = document.getElementById("pv-active-label");
+      const container = document.getElementById("place-value-card");
+      if (!lbl || !container) return;
+
+      const val = state.pvValue !== null && !isNaN(state.pvValue) ? Math.max(0, Math.floor(state.pvValue)) : 0;
+      lbl.textContent = state.pvValue !== null ? `${state.pvLabel}：${val}` : "目前數值：-";
+
+      const th = Math.floor(val / 1000) % 10;
+      const hu = Math.floor(val / 100) % 10;
+      const te = Math.floor(val / 10) % 10;
+      const on = val % 10;
+
+      const cells = [
+        { name: "千位", digit: th, color: "#7c3aed", bg: "bg-purple-50", border: "border-purple-300" },
+        { name: "百位", digit: hu, color: "#059669", bg: "bg-emerald-50", border: "border-emerald-300" },
+        { name: "十位", digit: te, color: "#dc2626", bg: "bg-red-50", border: "border-red-300" },
+        { name: "個位", digit: on, color: "#2563eb", bg: "bg-blue-50", border: "border-blue-300" }
+      ];
+
+      container.innerHTML = cells.map(c => `
+        <div class="rounded-xl ${c.bg} border ${c.border} py-1 px-0.5">
+          <div class="text-[10px] font-black" style="color:${c.color};">${c.name}</div>
+          <div class="text-base font-black tabular-nums" style="color:${c.color};">${c.digit}</div>
+        </div>
+      `).join("");
+    }
+
+    // 繪製一排等寬球格（Tab 1 具體模式專用，#94a3b8 灰實線，每 5 格加粗 #475569 方便點數）
+    function renderBallCells(count, emoji, startIdx = 1) {
+      return Array.from({ length: count }, (_, i) => {
+        const idx = startIdx + i;
+        const borderStyle = i < count - 1
+          ? (idx % 5 === 0 ? "border-right:1.5px solid #475569;" : "border-right:1px solid rgba(255,255,255,0.45);")
+          : "";
+        return `
+          <div class="flex-1 h-full flex items-center justify-center min-w-[20px]" style="${borderStyle}">
+            <span class="text-sm sm:text-lg leading-none pointer-events-none">${emoji}</span>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function renderEmptySlots(count) {
+      return Array.from({ length: count }, (_, i) => `
+        <div class="flex-1 h-full flex items-center justify-center min-w-[20px]" style="${i < count - 1 ? "border-right:1px dashed #cbd5e1;" : ""}">
+          <span class="w-4 h-4 rounded-full border-2 border-dashed border-slate-400/70"></span>
+        </div>
+      `).join("");
+    }
+
+    // 繪製預期填滿區的半透明球格（呈現「預期被填滿」但非實際已有的量）
+    function renderGhostBalls(count, emoji) {
+      return Array.from({ length: count }, (_, i) => `
+        <div class="flex-1 h-full flex items-center justify-center min-w-[20px]" style="${i < count - 1 ? "border-right:1px dashed rgba(217, 119, 6, 0.42);" : ""}">
+          <span class="text-sm sm:text-lg leading-none pointer-events-none opacity-35 grayscale-[20%]">${emoji}</span>
+        </div>
+      `).join("");
+    }
+
+    // =========================================================================
+    // 右側動態操作舞台（對稱三步驟逆推 + 迷思反例視覺測試 + Zoom 切換）
+    // 比例基準統一為 maxWidth = p.large（= small + 2 × give），永不跳動重縮放！
+    // =========================================================================
+    function renderStageWorkspace() {
+      const panel = document.getElementById("interactive-stage-panel");
+      const p = state.problem;
+      if (!panel || !p) return;
+
+      const isLarge = p.knownType === "large";
+      const curStep = getCurrentStepNumber();
+      const sPct = (p.small / p.large) * 100;
+      const gPct = (p.give / p.large) * 100;
+      const mPct = (p.avg / p.large) * 100; // = sPct + gPct
+      const isZoom = state.viewMode === "zoom";
+
+      // Tab 1 具體模式確保每顆球清晰可數，且單份轉移區維持 >= 44px 觸控寬度不破壞比例對齊
+      const trackMinStyle = p.isConcrete
+        ? `min-width:${Math.max(280, p.large * 28, Math.ceil((44 / p.give) * p.large))}px;`
+        : "";
+
+      // 是否顯示齊平參考線（步驟 ② 顯示實線齊平；給小問大步驟 ③ 改顯示虛線「預期齊平線」）
+      const showAlignLine = state.otherAligned && !state.step3Done && !state.showingMisconception;
+      const showExpectedLine = !isLarge && state.step3Done && !state.showingMisconception;
+      const canTestMiscon = state.avgConfirmed && !state.step3Done && !state.showingMisconception;
+
+      // 建構「上排：原本較多者 (largeShort)」與「下排：原本較少者 (smallShort)」內容
+      let topBarContent = "";
+      let botBarContent = "";
+      let topLiveText = "";
+      let botLiveText = "";
+
+      if (isLarge) {
+        // ======================= Case A: 已知較多者 (L) → 往外拿 → 求較少者 (S) =======================
+        if (!state.step1Moved) {
+          topLiveText = `${p.large} ${p.unit}`;
+          botLiveText = `？ ${p.unit}`;
+          topBarContent = `
+            <div style="width:${mPct}%; border-right:2px solid #94a3b8;" class="h-full bg-indigo-600 text-white rounded-l-xl flex items-center justify-center font-black text-xs sm:text-sm tabular-nums shrink-0 overflow-hidden">
+              ${p.isConcrete
+                ? `<div class="w-full h-full flex items-center">${renderBallCells(p.avg, p.icon, 1)}</div>`
+                : `<span>齊平部 ？</span>`}
+            </div>
+            <button
+              id="transfer-block-step1"
+              type="button"
+              style="width:${gPct}%; min-width:52px;"
+              class="touch-none-el tap-target h-full bg-amber-500 hover:bg-amber-600 transfer-stripe-pattern text-white rounded-r-xl flex items-center justify-center font-black text-[11px] sm:text-xs tabular-nums shadow cursor-grab active:cursor-grabbing overflow-hidden"
+              title="拖曳或點擊移到暫存托盤"
+            >
+              ${p.isConcrete
+                ? `<div class="w-full h-full flex items-center pointer-events-none">${renderBallCells(p.give, p.icon, p.avg + 1)}</div>`
+                : `<span class="pointer-events-none px-1 truncate">給 ${p.give}</span>`}
+            </button>
+          `;
+          botBarContent = `
+            <div style="width:${mPct}%;" class="h-full rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 flex items-center justify-center text-[11px] font-bold text-slate-400">
+              <span>${p.smallShort}原本有多少？（先蓋住）</span>
+            </div>
+          `;
+        } else if (state.showingMisconception) {
+          // 迷思反例：「如果只減一次，以為小原本就是 M？」→ 收到 g 後變 L，比大還多！
+          topLiveText = `${p.avg} ${p.unit}`;
+          botLiveText = `${p.large} ${p.unit} 😮`;
+          topBarContent = `
+            <div style="width:${mPct}%;" class="h-full bg-teal-600 text-white rounded-l-xl flex items-center justify-center font-black text-xs sm:text-sm tabular-nums overflow-hidden">
+              ${p.isConcrete
+                ? `<div class="w-full h-full flex items-center">${renderBallCells(p.avg, p.icon, 1)}</div>`
+                : `<span>齊平 ${p.avg}</span>`}
+            </div>
+            <div style="width:${gPct}%;" class="h-full rounded-r-xl border-2 border-dashed border-slate-300 bg-slate-50 flex items-center justify-center text-[10px] font-bold text-slate-400">
+              已送出
+            </div>
+          `;
+          botBarContent = `
+            <div style="width:${mPct}%;" class="h-full bg-rose-400 text-white rounded-l-xl flex items-center justify-center font-black text-xs tabular-nums overflow-hidden">
+              ${p.isConcrete
+                ? `<div class="w-full h-full flex items-center">${renderBallCells(p.avg, p.icon, 1)}</div>`
+                : `<span>假設原本 ${p.avg}</span>`}
+            </div>
+            <div style="width:${gPct}%; border-left:2px solid #94a3b8;" class="miscon-shake h-full bg-rose-600 miscon-stripe-pattern text-white rounded-r-xl flex items-center justify-center font-black text-[11px] tabular-nums shadow overflow-hidden">
+              ${p.isConcrete
+                ? `<div class="w-full h-full flex items-center">${renderBallCells(p.give, p.icon, p.avg + 1)}</div>`
+                : `<span>收 ${p.give}</span>`}
+            </div>
+          `;
+        } else {
+          // step1Moved = true（已送出 g 變齊平）
+          topLiveText = state.avgConfirmed ? `剩 ${p.avg} ${p.unit}` : `剩 ？ ${p.unit}`;
+          topBarContent = `
+            <div style="width:${mPct}%;" class="h-full bg-teal-600 text-white rounded-l-xl flex items-center justify-center font-black text-xs sm:text-sm tabular-nums overflow-hidden">
+              ${p.isConcrete
+                ? `<div class="w-full h-full flex items-center">${renderBallCells(p.avg, p.icon, 1)}</div>`
+                : `<span>${state.avgConfirmed ? `${p.avg} ${p.unit}` : "齊平 ？"}</span>`}
+            </div>
+            <div style="width:${gPct}%;" class="h-full rounded-r-xl border-2 border-dashed border-amber-300 bg-amber-50/60 flex items-center justify-center text-[10px] font-black text-amber-700 overflow-hidden px-0.5">
+              <span>${state.step3Done ? `送出 ${p.give}` : "已給出"}</span>
+            </div>
+          `;
+
+          if (!state.otherAligned) {
+            botLiveText = `？ ${p.unit}`;
+            botBarContent = `
+              <button
+                id="other-align-slot"
+                type="button"
+                style="width:${mPct}%;"
+                ${!state.avgConfirmed ? "disabled" : ""}
+                class="tap-target h-full rounded-xl border-2 border-dashed ${state.avgConfirmed ? "border-teal-500 bg-teal-50 hover:bg-teal-100 text-teal-800 cursor-pointer" : "border-slate-300 bg-slate-50 text-slate-400"} flex items-center justify-center font-black text-xs transition"
+              >
+                <span>${state.avgConfirmed ? `點這裡讓${p.smallShort}對齊齊平量（${p.avg} ${p.unit}）` : "先完成步驟 ① 確認齊平量"}</span>
+              </button>
+            `;
+          } else if (!state.step3Done) {
+            botLiveText = `齊平 ${p.avg} ${p.unit}`;
+            botBarContent = `
+              <div style="width:${sPct}%; border-right:2px solid #94a3b8;" class="snap-anim h-full bg-blue-600 text-white rounded-l-xl flex items-center justify-center font-black text-xs sm:text-sm tabular-nums overflow-hidden">
+                ${p.isConcrete
+                  ? `<div class="w-full h-full flex items-center">${renderBallCells(p.small, p.icon, 1)}</div>`
+                  : `<span>原本 ？</span>`}
+              </div>
+              <button
+                id="small-received-block"
+                type="button"
+                style="width:${gPct}%; min-width:52px;"
+                class="touch-none-el tap-target snap-anim h-full bg-emerald-600 hover:bg-emerald-700 emerald-stripe-pattern text-white rounded-r-xl flex items-center justify-center font-black text-[11px] sm:text-xs tabular-nums shadow cursor-grab active:cursor-grabbing overflow-hidden"
+                title="把剛收到的這一份退還拿開"
+              >
+                ${p.isConcrete
+                  ? `<div class="w-full h-full flex items-center pointer-events-none">${renderBallCells(p.give, p.icon, p.small + 1)}</div>`
+                  : `<span class="pointer-events-none px-1 truncate">收 ${p.give}</span>`}
+              </button>
+            `;
+          } else {
+            // step3Done = true（退還剛收到的 g → 還原出原本較少者 S！）
+            botLiveText = state.finalConfirmed ? `原本 ${p.small} ${p.unit}` : `原本 ？ ${p.unit}`;
+            botBarContent = `
+              <div style="width:${sPct}%;" class="snap-anim h-full bg-blue-600 text-white rounded-l-xl flex items-center justify-center font-black text-xs sm:text-sm tabular-nums overflow-hidden">
+                ${p.isConcrete
+                  ? `<div class="w-full h-full flex items-center">${renderBallCells(p.small, p.icon, 1)}</div>`
+                  : `<span>${state.finalConfirmed ? `${p.small} ${p.unit}` : "原本 ？"}</span>`}
+              </div>
+              <div style="width:${gPct}%;" class="h-full border-2 border-dashed border-emerald-400 bg-emerald-50/70 flex items-center justify-center text-[10px] font-black text-emerald-700 overflow-hidden px-0.5">
+                <span>退還 ${p.give}</span>
+              </div>
+              <div style="width:${gPct}%;" class="h-full rounded-r-xl border border-dashed border-slate-300 bg-slate-50/70 flex items-center justify-center text-[9px] font-bold text-slate-400 overflow-hidden px-0.5">
+                <span>差 2 份</span>
+              </div>
+            `;
+          }
+        }
+      } else {
+        // ======================= Case B: 已知較少者 (S) → 往內補 → 求較多者 (L) =======================
+        // 嚴格維持單一轉移積木（總量守恆）：托盤 → 暫借給較少者對齊 → 拖移還給較多者（較少者原地留下半透明預期遮罩）
+        if (!state.step1Moved) {
+          topLiveText = `？ ${p.unit}`;
+          botLiveText = `實際 ${p.small} ${p.unit}`;
+          topBarContent = `
+            <div style="width:${mPct}%;" class="h-full rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 flex items-center justify-center text-[11px] font-bold text-slate-400">
+              <span>${p.largeShort}原本有多少？（先蓋住）</span>
+            </div>
+          `;
+          botBarContent = `
+            <div style="width:${sPct}%; border-right:2px solid #94a3b8;" class="h-full bg-blue-600 text-white rounded-l-xl flex items-center justify-center font-black text-xs sm:text-sm tabular-nums shrink-0 overflow-hidden">
+              ${p.isConcrete
+                ? `<div class="w-full h-full flex items-center">${renderBallCells(p.small, p.icon, 1)}</div>`
+                : `<span>${p.small} ${p.unit}</span>`}
+            </div>
+            <button
+              id="small-receive-slot"
+              type="button"
+              style="width:${gPct}%;"
+              class="touch-none-el tap-target h-full rounded-r-xl border-2 border-dashed border-amber-500 bg-amber-50 hover:bg-amber-100 text-amber-800 flex items-center justify-center font-black text-[10px] sm:text-xs transition overflow-hidden px-1"
+              title="把托盤裡唯一的轉移量放進來對齊"
+            >
+              <span class="pointer-events-none truncate">${p.isConcrete ? "放這" : "收這份"}</span>
+            </button>
+          `;
+        } else if (state.showingMisconception) {
+          // 迷思反例：「如果只加一次，以為大原本只有 M？」→ 給出 g 後反而變 S，比小還少！
+          topLiveText = `${p.small} ${p.unit} 😮`;
+          botLiveText = `預期 ${p.avg} ${p.unit}`;
+          topBarContent = `
+            <div style="width:${sPct}%;" class="h-full bg-rose-400 text-white rounded-l-xl flex items-center justify-center font-black text-xs tabular-nums overflow-hidden">
+              ${p.isConcrete
+                ? `<div class="w-full h-full flex items-center">${renderBallCells(p.small, p.icon, 1)}</div>`
+                : `<span>只剩 ${p.small}</span>`}
+            </div>
+            <div style="width:${gPct}%;" class="miscon-shake h-full rounded-r-xl border-2 border-dashed border-rose-500 bg-rose-50 text-rose-700 flex items-center justify-center font-black text-[10px] sm:text-xs px-0.5 overflow-hidden">
+              <span>給出 ${p.give}</span>
+            </div>
+          `;
+          botBarContent = `
+            <div style="width:${sPct}%; border-right:2px solid #94a3b8;" class="h-full bg-blue-600 text-white rounded-l-xl flex items-center justify-center font-black text-xs tabular-nums overflow-hidden">
+              ${p.isConcrete
+                ? `<div class="w-full h-full flex items-center">${renderBallCells(p.small, p.icon, 1)}</div>`
+                : `<span>${p.small}</span>`}
+            </div>
+            <div style="width:${gPct}%;" class="h-full bg-amber-500 transfer-stripe-pattern text-white rounded-r-xl flex items-center justify-center font-black text-[11px] tabular-nums overflow-hidden">
+              ${p.isConcrete
+                ? `<div class="w-full h-full flex items-center">${renderBallCells(p.give, p.icon, p.small + 1)}</div>`
+                : `<span>收 ${p.give}</span>`}
+            </div>
+          `;
+        } else {
+          // step1Moved = true（唯一的轉移積木已先放到 small 右邊，用來找出預期齊平線）
+          const canDragBack = state.otherAligned && !state.step3Done;
+
+          if (!state.step3Done) {
+            botLiveText = state.avgConfirmed
+              ? `實際 ${p.small}｜預期 ${p.avg}`
+              : `變 ？ ${p.unit}`;
+            botBarContent = `
+              <div style="width:${sPct}%; border-right:2px solid #94a3b8;" class="h-full bg-blue-600 text-white rounded-l-xl flex items-center justify-center font-black text-xs sm:text-sm tabular-nums shrink-0 overflow-hidden">
+                ${p.isConcrete
+                  ? `<div class="w-full h-full flex items-center">${renderBallCells(p.small, p.icon, 1)}</div>`
+                  : `<span>${p.small} ${p.unit}</span>`}
+              </div>
+              <div style="width:${gPct}%;" class="relative h-full rounded-r-xl shrink-0 overflow-hidden">
+                <!-- 底層：拖曳瞬間露出的「半透明色彩遮罩」（預期被填滿的部份） -->
+                <div class="absolute inset-0 expected-mask-pattern rounded-r-xl flex items-center justify-center pointer-events-none">
+                  ${p.isConcrete
+                    ? `<div class="w-full h-full flex items-center">${renderGhostBalls(p.give, p.icon)}</div>`
+                    : `<span class="text-[10px] font-black text-amber-900/80 px-0.5 truncate">預期補${p.give}</span>`}
+                </div>
+                <!-- 上層：全場唯一一份實體琥珀轉移積木（對齊完成後可直接往上拖移還給較多者） -->
+                <button
+                  id="small-to-large-block"
+                  type="button"
+                  class="touch-none-el tap-target snap-anim relative z-10 w-full h-full bg-amber-500 ${canDragBack ? "hover:bg-amber-600 cursor-grab active:cursor-grabbing ring-2 ring-white shadow-md" : "cursor-pointer"} transfer-stripe-pattern text-white rounded-r-xl flex items-center justify-center font-black text-[10px] sm:text-xs tabular-nums overflow-hidden px-0.5"
+                  title="${canDragBack ? `拖曳或點擊移還給${p.largeShort}` : "先確認預期齊平量並對齊後即可移還"}"
+                >
+                  ${p.isConcrete
+                    ? `<div class="w-full h-full flex items-center justify-center relative pointer-events-none">${renderBallCells(p.give, p.icon, p.small + 1)}${canDragBack ? `<span class="absolute right-0.5 top-0.5 px-1 rounded bg-white/95 text-amber-900 text-[9px] font-black leading-tight shadow">↗</span>` : ""}</div>`
+                    : `<span class="pointer-events-none truncate">${canDragBack ? `↗ 還給${p.largeShort}` : `暫借 ${p.give}`}</span>`}
+                </button>
+              </div>
+            `;
+          } else {
+            // step3Done = true（唯一轉移積木已拖給 large，small 原地留下半透明色彩遮罩，對比實際 vs 預期）
+            botLiveText = `實際 ${p.small}｜預期 ${p.avg}`;
+            botBarContent = `
+              <div style="width:${sPct}%;" class="snap-anim h-full bg-blue-600 text-white rounded-l-xl flex items-center justify-center font-black text-xs sm:text-sm tabular-nums shrink-0 overflow-hidden">
+                ${p.isConcrete
+                  ? `<div class="w-full h-full flex items-center">${renderBallCells(p.small, p.icon, 1)}</div>`
+                  : `<span>實際 ${p.small}</span>`}
+              </div>
+              <div style="width:${gPct}%;" class="snap-anim h-full expected-mask-pattern flex items-center justify-center relative shrink-0 overflow-hidden" title="預期收到 ${p.give} ${p.unit} 後填滿到此處">
+                ${p.isConcrete
+                  ? `<div class="w-full h-full flex items-center">${renderGhostBalls(p.give, p.icon)}</div>`
+                  : `<span class="text-[10px] font-black text-amber-900/85 px-0.5 truncate">預期+${p.give}</span>`}
+              </div>
+              <div style="width:${gPct}%;" class="h-full rounded-r-xl border border-dashed border-slate-300 bg-slate-50/70 flex items-center justify-center text-[9px] font-bold text-slate-400 shrink-0 overflow-hidden px-0.5">
+                <span>差 2 份</span>
+              </div>
+            `;
+          }
+
+          if (!state.otherAligned) {
+            topLiveText = `？ ${p.unit}`;
+            topBarContent = `
+              <button
+                id="other-align-slot"
+                type="button"
+                style="width:${mPct}%;"
+                ${!state.avgConfirmed ? "disabled" : ""}
+                class="tap-target h-full rounded-xl border-2 border-dashed ${state.avgConfirmed ? "border-teal-500 bg-teal-50 hover:bg-teal-100 text-teal-800 cursor-pointer" : "border-slate-300 bg-slate-50 text-slate-400"} flex items-center justify-center font-black text-xs transition"
+              >
+                <span>${state.avgConfirmed ? `點這裡讓${p.largeShort}對齊預期齊平量（${p.avg} ${p.unit}）` : "先完成步驟 ① 確認預期齊平量"}</span>
+              </button>
+            `;
+          } else if (!state.step3Done) {
+            topLiveText = `齊平 ${p.avg} ${p.unit}`;
+            topBarContent = `
+              <div style="width:${mPct}%;" class="snap-anim h-full bg-teal-600 text-white rounded-l-xl flex items-center justify-center font-black text-xs sm:text-sm tabular-nums shrink-0 overflow-hidden">
+                ${p.isConcrete
+                  ? `<div class="w-full h-full flex items-center">${renderBallCells(p.avg, p.icon, 1)}</div>`
+                  : `<span>預期齊平 ${p.avg}</span>`}
+              </div>
+              <button
+                id="large-restore-slot"
+                type="button"
+                style="width:${gPct}%;"
+                class="touch-none-el tap-target h-full rounded-r-xl border-2 border-dashed border-amber-500 bg-amber-50 hover:bg-amber-100 text-amber-900 flex items-center justify-center font-black text-[10px] sm:text-xs transition shrink-0 overflow-hidden px-0.5"
+                title="把下方那份實心積木拖移到這裡還給原本較多者"
+              >
+                <span class="pointer-events-none truncate">移還到這</span>
+              </button>
+            `;
+          } else {
+            // step3Done = true（接收從 small 移上來的同一份實心琥珀積木，實際總量 = M + g = L！）
+            topLiveText = state.finalConfirmed
+              ? `實際 ${p.large} ${p.unit}`
+              : `原本 ？ ${p.unit}`;
+            topBarContent = `
+              <div style="width:${sPct}%; border-right:2px solid #94a3b8;" class="snap-anim h-full bg-indigo-600 text-white rounded-l-xl flex items-center justify-center font-black text-xs sm:text-sm tabular-nums shrink-0 overflow-hidden">
+                ${p.isConcrete
+                  ? `<div class="w-full h-full flex items-center">${renderBallCells(p.small, p.icon, 1)}</div>`
+                  : `<span>${p.small}</span>`}
+              </div>
+              <div style="width:${gPct}%; border-right:2px solid #94a3b8;" class="snap-anim h-full bg-teal-500 teal-stripe-pattern text-white flex items-center justify-center font-black text-[11px] tabular-nums shrink-0 overflow-hidden">
+                ${p.isConcrete
+                  ? `<div class="w-full h-full flex items-center">${renderBallCells(p.give, p.icon, p.small + 1)}</div>`
+                  : `<span>${p.give}</span>`}
+              </div>
+              <div style="width:${gPct}%;" class="snap-anim h-full bg-amber-500 transfer-stripe-pattern text-white rounded-r-xl flex items-center justify-center font-black text-[11px] tabular-nums shadow shrink-0 overflow-hidden">
+                ${p.isConcrete
+                  ? `<div class="w-full h-full flex items-center">${renderBallCells(p.give, p.icon, p.avg + 1)}</div>`
+                  : `<span>移回 ${p.give}</span>`}
+              </div>
+            `;
+          }
+        }
+      }
+
+      // 右側 📦 暫存托盤動態內容（給小問大嚴格只保留 1 份轉移積木，絕不在托盤複製第二份！）
+      let trayHtml = "";
+      if (state.showingMisconception) {
+        trayHtml = `
+          <button
+            id="btn-cancel-miscon"
+            type="button"
+            class="tap-target w-full py-2 px-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-black text-xs shadow transition"
+          >
+            ↩️ 收回來・繼續操作
+          </button>
+        `;
+      } else if (isLarge) {
+        if (!state.step1Moved) {
+          trayHtml = `<span class="text-[11px] font-bold text-slate-400 py-2">把${p.largeShort}給出的<br/>${p.give} ${p.unit}放這裡</span>`;
+        } else if (!state.step3Done) {
+          trayHtml = `
+            <div class="snap-anim w-full py-2 px-2 rounded-xl bg-amber-500 transfer-stripe-pattern text-white font-black text-xs shadow border-2 border-white flex flex-col items-center gap-1">
+              <span>🧱 已給出 ${p.give} ${p.unit}</span>
+              ${p.isConcrete ? `<div class="flex flex-wrap justify-center gap-0.5 text-sm leading-none">${Array.from({ length: p.give }, () => `<span>${p.icon}</span>`).join("")}</div>` : ""}
+            </div>
+            ${canTestMiscon ? `
+              <button
+                id="btn-try-miscon"
+                type="button"
+                class="tap-target w-full py-1.5 px-2 rounded-xl bg-purple-100 hover:bg-purple-200 border border-purple-400 text-purple-900 font-black text-[11px] transition"
+              >
+                🤔 ${p.smallShort}原本就是 ${p.avg}？
+              </button>
+            ` : ""}
+          `;
+        } else {
+          trayHtml = `
+            <div class="w-full flex flex-col gap-1.5">
+              <div class="py-1.5 px-2 rounded-xl bg-amber-100 border border-amber-400 text-amber-900 font-black text-[11px]">① 給出 ${p.give} ${p.unit}</div>
+              <div class="snap-anim py-1.5 px-2 rounded-xl bg-emerald-100 border border-emerald-400 text-emerald-900 font-black text-[11px]">② 退還 ${p.give} ${p.unit}</div>
+              <span class="text-[10px] font-black text-purple-800">共差了 2 份！</span>
+            </div>
+          `;
+        }
+      } else {
+        if (!state.step1Moved) {
+          trayHtml = `
+            <button
+              id="tray-transfer-block"
+              type="button"
+              class="touch-none-el tap-target snap-anim w-full py-2 px-2 rounded-xl bg-amber-500 hover:bg-amber-600 transfer-stripe-pattern text-white font-black text-xs shadow cursor-grab active:cursor-grabbing border-2 border-white flex flex-col items-center gap-1"
+            >
+              <span>🎁 差額 ${p.give} ${p.unit}</span>
+              ${p.isConcrete ? `<div class="flex flex-wrap justify-center gap-0.5 text-sm leading-none pointer-events-none">${Array.from({ length: p.give }, () => `<span>${p.icon}</span>`).join("")}</div>` : ""}
+            </button>
+          `;
+        } else if (!state.step3Done) {
+          trayHtml = `
+            <div class="w-full py-2 px-2 rounded-xl border border-dashed border-amber-400 bg-white/80 text-amber-900 font-bold text-[11px] leading-snug">
+              托盤已空<br/>
+              <span class="text-[10px] font-extrabold text-slate-600">唯一的 ${p.give} ${p.unit} 目前暫放在「${p.smallShort}」右邊，${state.otherAligned ? "請直接拖移還給上方！" : "對齊後再拖移還給上方喔！"}</span>
+            </div>
+            ${canTestMiscon ? `
+              <button
+                id="btn-try-miscon"
+                type="button"
+                class="tap-target w-full py-1.5 px-2 rounded-xl bg-purple-100 hover:bg-purple-200 border border-purple-400 text-purple-900 font-black text-[11px] transition"
+              >
+                🤔 ${p.largeShort}原本只有 ${p.avg}？
+              </button>
+            ` : ""}
+          `;
+        } else {
+          trayHtml = `
+            <div class="w-full flex flex-col gap-1.5">
+              <div class="snap-anim py-1.5 px-2 rounded-xl bg-amber-100 border border-amber-400 text-amber-900 font-black text-[11px]">✓ 唯一的 ${p.give} ${p.unit}<br/>已移還給${p.largeShort}</div>
+              <div class="py-1 px-2 rounded-xl bg-slate-100 border border-slate-300 text-slate-700 font-bold text-[10px]">總量守恆・無重複複製</div>
+              <span class="text-[10px] font-black text-purple-800">實心＋預期遮罩＝共差 2 份！</span>
+            </div>
+          `;
+        }
+      }
+
+      const step1Title = isLarge
+        ? `① 先把 <strong class="text-indigo-800">${p.largeShort}</strong> 要${p.verbGive}${p.smallShort}的 <strong class="text-amber-700">${p.give} ${p.unit}</strong> 移進托盤，看齊平剩多少`
+        : `① 先把托盤裡唯一的 <strong class="text-amber-700">${p.give} ${p.unit}</strong> 放到 <strong class="text-blue-800">${p.smallShort}</strong> 右邊，找出「預期齊平量」`;
+
+      const step3Title = isLarge
+        ? `③ 剛才齊平量包含「剛收到的 ${p.give} ${p.unit}」，退還拿開就能看見 <strong class="text-blue-800">${p.smallShort}原本</strong>有多少`
+        : `③ 把 <strong class="text-blue-800">${p.smallShort}</strong> 右邊的 <strong class="text-amber-700">${p.give} ${p.unit}</strong> 直接<strong>拖移還給</strong> <strong class="text-indigo-800">${p.largeShort}</strong>（原地留下半透明預期遮罩）`;
+
+      panel.innerHTML = `
+        <!-- 標題列：三步驟進度膠囊 + Zoom/Overview 切換鈕 -->
+        <div class="flex flex-wrap items-center justify-between gap-2 shrink-0">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="px-2.5 py-1 rounded-xl text-xs font-black border-2 ${curStep === 1 ? "bg-amber-500 text-white border-amber-600 shadow-sm" : "bg-emerald-50 text-emerald-800 border-emerald-300"}">
+              ${state.avgConfirmed ? "✓" : "①"} ${isLarge ? "送出變齊平" : "收下變齊平"}
+            </span>
+            <span class="text-slate-300 font-black">→</span>
+            <span class="px-2.5 py-1 rounded-xl text-xs font-black border-2 ${curStep === 2 ? "bg-teal-600 text-white border-teal-700 shadow-sm" : (state.otherAligned ? "bg-emerald-50 text-emerald-800 border-emerald-300" : "bg-slate-100 text-slate-400 border-slate-200")}">
+              ${state.otherAligned ? "✓" : "②"} 對齊另一人
+            </span>
+            <span class="text-slate-300 font-black">→</span>
+            <span class="px-2.5 py-1 rounded-xl text-xs font-black border-2 ${curStep === 3 ? "bg-emerald-600 text-white border-emerald-700 shadow-sm" : "bg-slate-100 text-slate-400 border-slate-200"}">
+              ${state.finalConfirmed ? "✓" : "③"} ${isLarge ? "退還找較少" : "補還找較多"}
+            </span>
+          </div>
+
+          <button id="btn-toggle-zoom" type="button" class="tap-target px-3 py-1 rounded-xl border-2 text-xs font-black transition flex items-center gap-1 ${
+            isZoom ? "bg-indigo-600 text-white border-indigo-700 shadow" : "bg-slate-100 hover:bg-slate-200 text-slate-800 border-slate-300"
+          }">
+            <span>${isZoom ? "🔍 放大特寫中" : "🔲 看全部"}</span>
+          </button>
+        </div>
+
+        <div class="${isZoom ? "zoom-focus-card" : ""} flex flex-col gap-3">
+          <!-- 區塊 ①：雙列對齊圖 + 📦 暫存托盤 -->
+          <div class="bg-slate-50 rounded-2xl border-2 ${state.avgConfirmed ? "border-emerald-300" : "border-slate-200"} p-3 flex flex-col gap-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="text-xs sm:text-sm font-black text-slate-800">${step1Title}</span>
+              ${state.step1Moved ? `
+                <button id="btn-input-avg" type="button" class="tap-target px-3 py-1 rounded-xl border-2 font-black text-xs sm:text-sm tabular-nums transition flex items-center gap-1 ${
+                  state.avgConfirmed
+                    ? "bg-emerald-100 border-emerald-500 text-emerald-900"
+                    : "bg-amber-100 hover:bg-amber-200 border-amber-500 text-amber-950 ring-2 ring-amber-200"
+                }">
+                  <span>齊平後每人：</span>
+                  <span class="text-base">${state.userAvg !== null ? state.userAvg : "？"}</span>
+                  <span>${p.unit} ⌨️</span>
+                </button>
+              ` : `
+                <button id="btn-quick-step1" type="button" class="tap-target px-3 py-1 rounded-xl bg-amber-500 hover:bg-amber-600 active:scale-95 text-white font-black text-xs sm:text-sm shadow transition">
+                  ${isLarge ? `📤 移出要給的 ${p.give} ${p.unit}` : `📥 收下給的 ${p.give} ${p.unit}`}
+                </button>
+              `}
+            </div>
+
+            <div class="flex flex-col md:flex-row items-stretch gap-2.5">
+              <!-- 左：雙列對齊圖（內部橫向可捲防止窄手機擠壓球格） -->
+              <div class="flex-1 bg-white rounded-xl border border-slate-200 p-2.5 overflow-x-auto smooth-scroll">
+                <div class="flex flex-col gap-2 ${showAlignLine || showExpectedLine ? "pt-5" : ""}" style="${trackMinStyle}">
+                  <!-- 上列：原本較多者 -->
+                  <div class="flex items-center gap-2">
+                    <div class="w-20 sm:w-24 text-right leading-tight shrink-0">
+                      <div class="text-xs font-black text-slate-900 truncate">${p.largeShort}</div>
+                      <div class="text-[10px] sm:text-[11px] font-black tabular-nums ${state.showingMisconception && !isLarge ? "text-rose-600" : (state.avgConfirmed && !isLarge && state.finalConfirmed ? "text-emerald-700" : "text-indigo-700")}">${topLiveText}</div>
+                    </div>
+                    <div class="flex-1 h-12 sm:h-14 rounded-xl bg-slate-100 flex items-center relative overflow-visible">
+                      ${showAlignLine ? `
+                        <div class="pointer-events-none absolute top-0 border-r-4 border-emerald-500 z-20" style="left:${mPct}%; height:calc(200% + 0.5rem);">
+                          <span class="absolute -top-5 right-0 translate-x-1/2 whitespace-nowrap px-1.5 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-black shadow-sm">齊平線 ${p.avg}</span>
+                        </div>
+                      ` : showExpectedLine ? `
+                        <div class="pointer-events-none absolute top-0 border-r-[3px] border-dashed border-amber-600 z-20" style="left:${mPct}%; height:calc(200% + 0.5rem);">
+                          <span class="absolute -top-5 right-0 translate-x-1/2 whitespace-nowrap px-1.5 py-0.5 rounded-full bg-amber-100 border border-amber-500 text-amber-950 text-[10px] font-black shadow-sm">預期齊平 ${p.avg}</span>
+                        </div>
+                      ` : ""}
+                      ${topBarContent}
+                    </div>
+                  </div>
+
+                  <!-- 下列：原本較少者 -->
+                  <div class="flex items-center gap-2">
+                    <div class="w-20 sm:w-24 text-right leading-tight shrink-0">
+                      <div class="text-xs font-black text-blue-900 truncate">${p.smallShort}</div>
+                      <div class="text-[10px] sm:text-[11px] font-black tabular-nums ${state.showingMisconception && isLarge ? "text-rose-600" : (state.avgConfirmed && isLarge && state.finalConfirmed ? "text-emerald-700" : "text-blue-700")}">${botLiveText}</div>
+                    </div>
+                    <div class="flex-1 h-12 sm:h-14 rounded-xl bg-slate-100 flex items-center relative overflow-hidden">
+                      ${botBarContent}
+                    </div>
+                  </div>
+
+                  <!-- 狀態說明列與實際／預期圖例 -->
+                  <div class="flex flex-wrap items-center justify-between gap-1.5 text-[11px] font-extrabold px-1 pt-0.5">
+                    ${state.showingMisconception
+                      ? `<span class="text-rose-700">😮 看到了嗎？如果停在齊平量，送出或收到後反而會變得不一樣喔！</span>`
+                      : (state.step3Done
+                        ? `<span class="text-purple-800 font-black">${isLarge ? `✨ 還原完成！兩排原本的長度，清楚差了「2 份 ${p.give} ${p.unit}」（共 ${p.diff} ${p.unit}）！` : `✨ 歸位完成！實心為實際量、半透明遮罩為預期填滿區，清楚看出原本差了「2 份 ${p.give} ${p.unit}」（共 ${p.diff} ${p.unit}）！`}</span>`
+                        : (showAlignLine
+                          ? `<span class="text-emerald-700 font-black">${isLarge ? `✨ 綠線齊平囉！現在兩人都是 ${p.avg} ${p.unit}，準備好往步驟 ③ 還原吧！` : `✨ 綠線齊平囉！現在把「${p.smallShort}」右邊的實心琥珀積木直接拖移還給「${p.largeShort}」！`}</span>`
+                          : `<span class="text-slate-500">${isLarge ? "先從多的往外拿，找出齊平位置" : "先暫借托盤裡的 1 份給少的，找出預期齊平線"}</span>`))}
+                  </div>
+                  ${!isLarge ? `
+                    <div class="flex flex-wrap items-center gap-x-3 gap-y-1 px-1.5 pt-1 border-t border-slate-100 text-[10px] font-bold text-slate-600">
+                      <span class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded bg-blue-600 inline-block"></span>實色：實際量</span>
+                      <span class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded expected-mask-pattern inline-block"></span>半透明遮罩：預期被填滿的部份</span>
+                      <span class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded bg-amber-500 transfer-stripe-pattern inline-block"></span>琥珀塊：唯一移動的 ${p.give} ${p.unit}</span>
+                    </div>
+                  ` : ""}
+                </div>
+              </div>
+
+              <!-- 右：📦 暫存托盤 -->
+              <div
+                id="tray-drop-zone"
+                class="md:w-48 shrink-0 rounded-xl border-2 border-dashed ${state.step1Moved || !isLarge ? "border-amber-500 bg-amber-50/90" : "border-slate-300 bg-slate-100/80"} p-2.5 flex flex-col items-center justify-center gap-2 text-center transition"
+              >
+                <span class="text-[11px] font-black text-slate-700 leading-tight">📦 暫存托盤<br/><span class="text-[10px] font-bold text-slate-500">${isLarge ? "（拿出來放這裡）" : "（唯一 1 份轉移量）"}</span></span>
+                ${trayHtml}
+              </div>
+            </div>
+          </div>
+
+          <!-- 區塊 ②：讓另一人對齊齊平線段 -->
+          <div class="bg-slate-50 rounded-2xl border-2 ${state.avgConfirmed ? (state.otherAligned ? "border-emerald-300" : "border-teal-400") : "border-slate-200 opacity-70"} p-3 flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs sm:text-sm font-black text-slate-800">
+              ② 這時候兩人一樣多了（都是 <strong class="text-teal-800 tabular-nums">${state.avgConfirmed ? `${p.avg} ${p.unit}` : "？"}</strong>），把 <strong class="text-teal-800">${p.unknownName}</strong> 排到一樣長
+            </span>
+            <button
+              id="btn-align-other"
+              type="button"
+              ${(!state.avgConfirmed || state.otherAligned) ? "disabled" : ""}
+              class="tap-target px-3.5 py-1.5 rounded-xl font-black text-xs sm:text-sm shadow transition ${
+                state.otherAligned
+                  ? "bg-emerald-100 text-emerald-900 border-2 border-emerald-400"
+                  : "bg-teal-600 hover:bg-teal-700 disabled:opacity-40 active:scale-95 text-white"
+              }"
+            >
+              ${state.otherAligned ? "✓ 已對齊齊平量" : `🤝 讓${p.unknownName}對齊齊平量`}
+            </button>
+          </div>
+
+          <!-- 區塊 ③：退還／補還那一份，還原並填寫最終答案 -->
+          <div id="step3-card" class="bg-slate-50 rounded-2xl border-2 ${state.otherAligned ? "border-emerald-400" : "border-slate-200 opacity-70"} p-3 flex flex-col gap-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="text-xs sm:text-sm font-black text-slate-900">${step3Title}</span>
+              <div class="flex flex-wrap items-center gap-1.5">
+                ${state.otherAligned && !state.step3Done ? `
+                  <button
+                    id="btn-quick-step3"
+                    type="button"
+                    class="tap-target px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 active:scale-95 text-white font-black text-xs sm:text-sm shadow transition"
+                  >
+                    ${isLarge ? `↩️ 退還剛收到的 ${p.give} ${p.unit}` : `↗️ 把 ${p.give} ${p.unit} 移還給${p.largeShort}`}
+                  </button>
+                ` : ""}
+                <button
+                  id="btn-input-final"
+                  type="button"
+                  ${(!state.step3Done || (state.activeTab === "3" && !state.dirConfirmed)) ? "disabled" : ""}
+                  class="tap-target px-3.5 py-1.5 rounded-xl border-2 font-black text-xs sm:text-sm tabular-nums shadow transition disabled:opacity-40 flex items-center gap-1 ${
+                    state.finalConfirmed
+                      ? "bg-emerald-600 text-white border-emerald-700"
+                      : (state.step3Done ? "bg-emerald-100 hover:bg-emerald-200 text-emerald-950 border-emerald-500 ring-2 ring-emerald-200" : "bg-white border-slate-300 text-slate-500")
+                  }"
+                >
+                  <span>✅ ${p.unknownName}原本有：</span>
+                  <span class="text-base">${state.userFinal !== null ? state.userFinal : "？"}</span>
+                  <span>${p.unit} ⌨️</span>
+                </button>
+              </div>
+            </div>
+
+            ${state.activeTab === "3" && state.step3Done ? `
+              <!-- Tab 3 專屬：防混淆方向檢核「要求的另一人原本較多還是較少？」 -->
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                <button
+                  id="btn-pick-less"
+                  type="button"
+                  class="tap-target p-2.5 rounded-2xl border-2 text-left transition flex items-center gap-2.5 ${
+                    state.dirPicked === "less" && state.dirConfirmed
+                      ? "bg-blue-600 text-white border-blue-700 shadow"
+                      : "bg-white hover:bg-blue-50 text-slate-800 border-slate-300"
+                  }"
+                >
+                  <span class="text-2xl shrink-0">📉</span>
+                  <div class="leading-snug">
+                    <div class="text-xs sm:text-sm font-black">A. ${p.unknownName}原本比較少</div>
+                    <div class="text-[11px] font-bold opacity-85">齊平後還要把收到的退還拿掉</div>
+                  </div>
+                </button>
+
+                <button
+                  id="btn-pick-more"
+                  type="button"
+                  class="tap-target p-2.5 rounded-2xl border-2 text-left transition flex items-center gap-2.5 ${
+                    state.dirPicked === "more" && state.dirConfirmed
+                      ? "bg-indigo-600 text-white border-indigo-700 shadow"
+                      : "bg-white hover:bg-indigo-50 text-slate-800 border-slate-300"
+                  }"
+                >
+                  <span class="text-2xl shrink-0">📈</span>
+                  <div class="leading-snug">
+                    <div class="text-xs sm:text-sm font-black">B. ${p.unknownName}原本比較多</div>
+                    <div class="text-[11px] font-bold opacity-85">齊平後還要把給出去的補還回去</div>
+                  </div>
+                </button>
+              </div>
+            ` : `
+              <div class="text-xs font-bold text-slate-600 px-1">
+                ${state.step3Done
+                  ? `✨ 太清楚了！看原本的對齊條，點選右上方綠色按鈕填入「${p.unknownName}原本有多少${p.unit}」吧！`
+                  : (isLarge
+                    ? "提示：點選或拖曳「剛收到的那一份」回托盤，就能看見原本的長度！"
+                    : `提示：直接從「${p.smallShort}」拖曳（或點擊）那份實心 ${p.give} ${p.unit} 還給「${p.largeShort}」，下面會留下半透明預期遮罩喔！`)}
+              </div>
+            `}
+          </div>
+        </div>
+      `;
+
+      bindStageEvents();
+    }
+
+    // =========================================================================
+    // 步驟互動動作函式
+    // =========================================================================
+    function executeStep1Move(source = "tap") {
+      if (state.step1Moved) return;
+      pushSnapshot();
+      state.step1Moved = true;
+      state.showingMisconception = false;
+      const p = state.problem;
+      state.pvLabel = p.knownType === "small" ? "預期齊平（每人）" : "齊平中（每人）";
+      state.pvValue = p.avg;
+      logEvent("tap", `step1_move_${source}`, `${p.knownType}_g${p.give}`);
+      clearHintsAndBanner();
+      showBanner(p.knownType === "large"
+        ? `📤 ${p.largeShort} 已經把 ${p.give} ${p.unit} 移進托盤囉！現在點選「齊平後每人：？ ${p.unit} ⌨️」記下齊平後的數量吧！`
+        : `📥 已把托盤裡唯一的 ${p.give} ${p.unit} 暫放進 ${p.smallShort} 右邊囉！點選「齊平後每人：？ ${p.unit} ⌨️」記下預期齊平的數量吧！`,
+      "success");
+      renderAll();
+    }
+
+    function executeAlignOther(source = "button") {
+      if (!state.avgConfirmed || state.otherAligned) return;
+      pushSnapshot();
+      state.showingMisconception = false;
+      state.otherAligned = true;
+      const p = state.problem;
+      state.pvLabel = `齊平對齊（${p.unknownName}）`;
+      state.pvValue = p.avg;
+      logEvent("tap", `step2_align_${source}`, `avg_${p.avg}`);
+      clearHintsAndBanner();
+      showBanner(p.knownType === "large"
+        ? `🤝 綠線齊平囉！現在兩人都是 ${p.avg} ${p.unit}，記得「剛收到的 ${p.give} ${p.unit}」還包在${p.smallShort}裡面！把它退還拿開吧！`
+        : `🤝 綠線齊平囉！現在把 ${p.smallShort} 右邊那份實心 ${p.give} ${p.unit} 直接拖移還給 ${p.largeShort}，${p.smallShort}原地會用半透明遮罩標記預期填滿區喔！`,
+      "success");
+      renderAll();
+    }
+
+    function executeStep3Restore(source = "tap") {
+      if (!state.otherAligned || state.step3Done) return;
+      pushSnapshot();
+      state.showingMisconception = false;
+      state.step3Done = true;
+      const p = state.problem;
+      state.pvLabel = `還原後（${p.unknownName}）`;
+      state.pvValue = p.targetVal;
+      logEvent("tap", `step3_restore_${source}`, `target_${p.targetVal}`);
+      clearHintsAndBanner();
+      if (state.activeTab === "3" && !state.dirConfirmed) {
+        showBanner(`✨ 移還完成！${p.smallShort}的半透明遮罩代表「預期填滿的部份」。先選出「${p.unknownName}原本比較少還是比較多」，再填答案吧！`, "success");
+      } else {
+        showBanner(p.knownType === "large"
+          ? `✨ 哇！清楚看見兩人原本差了 2 份 ${p.give} ${p.unit}（共 ${p.diff} ${p.unit}）！點選綠色按鈕填入「${p.unknownName}原本有多少」吧！`
+          : `✨ 歸位完成（沒有多複製喔）！${p.smallShort}顯示實際 ${p.small} ${p.unit} 與預期遮罩，${p.largeShort}補回這份 ${p.give} ${p.unit}。點選綠色按鈕填入「${p.largeShort}原本有多少」吧！`,
+        "success");
+      }
+      renderAll();
+    }
+
+    // 浮動積木拖曳（transform: translate3d 原地流暢更新，點擊亦可觸發）
+    function attachBlockDrag(el, mode) {
+      if (!el) return;
+      const ghost = document.getElementById("drag-ghost-block");
+      const ghostIcon = document.getElementById("drag-ghost-icon");
+      const ghostLbl = document.getElementById("drag-ghost-label");
+      const p = state.problem;
+      let activeId = null;
+      let startPerf = 0;
+      let startX = 0;
+      let startY = 0;
+      let hoveredEl = null;
+
+      const cfgs = {
+        largeStep1: { bg: "bg-amber-500 transfer-stripe-pattern", icon: "🧱", text: `給出去的 ${p.give} ${p.unit}`, dropSel: "#tray-drop-zone" },
+        largeStep3: { bg: "bg-emerald-600 emerald-stripe-pattern", icon: "↩️", text: `退還 ${p.give} ${p.unit}`, dropSel: "#tray-drop-zone" },
+        smallStep1: { bg: "bg-amber-500 transfer-stripe-pattern", icon: "🎁", text: `差額 ${p.give} ${p.unit}`, dropSel: "#small-receive-slot" },
+        smallStep3: { bg: "bg-amber-500 transfer-stripe-pattern", icon: "↗️", text: `移還給${p.largeShort} ${p.give} ${p.unit}`, dropSel: "#large-restore-slot" }
+      };
+      const cfg = cfgs[mode];
+
+      el.addEventListener("pointerdown", (e) => {
+        if (el.disabled) return;
+        e.preventDefault();
+        clearHintsAndBanner();
+        activeId = e.pointerId;
+        startPerf = performance.now();
+        startX = e.clientX;
+        startY = e.clientY;
+        if (mode === "smallStep3") el.classList.add("drag-source-dimmed");
+        ghost.className = `fixed left-0 top-0 pointer-events-none z-50 px-4 py-2.5 rounded-2xl text-white shadow-2xl border-2 border-white flex items-center justify-center gap-1.5 font-black text-sm whitespace-nowrap will-change-transform ${cfg.bg}`;
+        ghostIcon.textContent = cfg.icon;
+        ghostLbl.textContent = cfg.text;
+        ghost.style.transform = `translate3d(${e.clientX}px, ${e.clientY}px, 0) translate(-50%, -50%)`;
+        logEvent("drag_start", mode, cfg.text, startPerf);
+        try { el.setPointerCapture(e.pointerId); } catch (_) {}
+      });
+
+      el.addEventListener("pointermove", (e) => {
+        if (activeId !== e.pointerId) return;
+        e.preventDefault();
+        ghost.style.transform = `translate3d(${e.clientX}px, ${e.clientY}px, 0) translate(-50%, -50%)`;
+
+        if (hoveredEl) hoveredEl.classList.remove("drop-hover-active");
+        const target = document.elementFromPoint(e.clientX, e.clientY);
+        const dropZone = target ? target.closest(cfg.dropSel) : null;
+        if (dropZone) {
+          dropZone.classList.add("drop-hover-active");
+          hoveredEl = dropZone;
+        } else {
+          hoveredEl = null;
+        }
+      });
+
+      const finish = (e) => {
+        if (activeId !== e.pointerId) return;
+        const endPerf = performance.now();
+        ghost.classList.add("hidden");
+        if (mode === "smallStep3") el.classList.remove("drag-source-dimmed");
+        if (hoveredEl) {
+          hoveredEl.classList.remove("drop-hover-active");
+          hoveredEl = null;
+        }
+        const dist = Math.hypot(e.clientX - startX, e.clientY - startY);
+        const target = document.elementFromPoint(e.clientX, e.clientY);
+        const hitZone = target && target.closest(cfg.dropSel);
+
+        if (hitZone || dist < 14) {
+          const how = hitZone ? "drag" : "tap";
+          if (hitZone) recordDragSpan(startPerf, endPerf, mode, "dropped");
+          if (mode === "largeStep1" || mode === "smallStep1") executeStep1Move(how);
+          else executeStep3Restore(how);
+        } else {
+          recordDragSpan(startPerf, endPerf, mode, "cancelled");
+        }
+        activeId = null;
+      };
+
+      el.addEventListener("pointerup", finish);
+      el.addEventListener("pointercancel", finish);
+    }
+
+    function bindStageEvents() {
+      const p = state.problem;
+      const isLarge = p.knownType === "large";
+
+      document.getElementById("btn-toggle-zoom").addEventListener("click", () => {
+        state.viewMode = state.viewMode === "overview" ? "zoom" : "overview";
+        logEvent("tap", "btn_toggle_zoom", state.viewMode);
+        renderStageWorkspace();
+      });
+
+      // 步驟 ① 按鈕與拖曳
+      const qStep1 = document.getElementById("btn-quick-step1");
+      if (qStep1) qStep1.addEventListener("click", () => executeStep1Move("button"));
+
+      const bStep1Large = document.getElementById("transfer-block-step1");
+      if (bStep1Large) attachBlockDrag(bStep1Large, "largeStep1");
+
+      const bStep1Small = document.getElementById("tray-transfer-block");
+      if (bStep1Small) attachBlockDrag(bStep1Small, "smallStep1");
+
+      const smallRecSlot = document.getElementById("small-receive-slot");
+      if (smallRecSlot && !state.step1Moved) {
+        smallRecSlot.addEventListener("click", () => executeStep1Move("slot_tap"));
+      }
+
+      const btnAvg = document.getElementById("btn-input-avg");
+      if (btnAvg) {
+        btnAvg.addEventListener("click", () => {
+          logEvent("tap", "open_keypad_avg", "avg");
+          openKeypad("avg");
+        });
+      }
+
+      // 迷思反例好奇心按鈕：「如果停在齊平量會發生什麼事？」
+      const btnMiscon = document.getElementById("btn-try-miscon");
+      if (btnMiscon) {
+        btnMiscon.addEventListener("click", () => {
+          pushSnapshot();
+          state.showingMisconception = true;
+          state.trialMeta.misconTestCount += 1;
+          logEvent("misconception_test", "btn_try_miscon", `${p.knownType}_avg_${p.avg}`);
+          showBanner(isLarge
+            ? `😮 你看！如果${p.smallShort}原本就有 ${p.avg} ${p.unit}，收到${p.largeShort}給的 ${p.give} ${p.unit} 後，反而變成 ${p.large} ${p.unit}，比${p.largeShort}還多了！所以要再退還 ${p.give} ${p.unit} 喔！`
+            : `😮 你看！如果${p.largeShort}原本只有 ${p.avg} ${p.unit}，把 ${p.give} ${p.unit} ${p.verbGive}${p.smallShort} 後，自己反而剩下 ${p.small} ${p.unit}，比${p.smallShort}還少了！所以要再補還 ${p.give} ${p.unit} 喔！`,
+          "curious");
+          renderAll();
+        });
+      }
+
+      const btnCancelMiscon = document.getElementById("btn-cancel-miscon");
+      if (btnCancelMiscon) {
+        btnCancelMiscon.addEventListener("click", () => {
+          pushSnapshot();
+          state.showingMisconception = false;
+          logEvent("tap", "btn_cancel_miscon", "back_to_work");
+          renderAll();
+        });
+      }
+
+      // 步驟 ② 對齊按鈕
+      const btnAlign = document.getElementById("btn-align-other");
+      if (btnAlign) btnAlign.addEventListener("click", () => executeAlignOther("button"));
+      const alignSlot = document.getElementById("other-align-slot");
+      if (alignSlot) alignSlot.addEventListener("click", () => executeAlignOther("slot_tap"));
+
+      // 步驟 ③ 退還／補還按鈕與拖曳
+      const qStep3 = document.getElementById("btn-quick-step3");
+      if (qStep3) qStep3.addEventListener("click", () => executeStep3Restore("button"));
+
+      const smallRecBlk = document.getElementById("small-received-block");
+      if (smallRecBlk) attachBlockDrag(smallRecBlk, "largeStep3");
+
+      const smallToLargeBlk = document.getElementById("small-to-large-block");
+      if (smallToLargeBlk) {
+        if (state.otherAligned && !state.step3Done) {
+          attachBlockDrag(smallToLargeBlk, "smallStep3");
+        } else {
+          smallToLargeBlk.addEventListener("click", () => {
+            if (!state.avgConfirmed) {
+              showBanner(`先點選「齊平後每人：？ ${p.unit} ⌨️」記下預期齊平量喔！`, "hint");
+              glowEl("btn-input-avg");
+            } else if (!state.otherAligned) {
+              showBanner(`先按步驟 ②「讓${p.largeShort}對齊齊平量」，再把這份移上去還給他喔！`, "hint");
+              glowEl("btn-align-other");
+            }
+          });
+        }
+      }
+
+      const largeResSlot = document.getElementById("large-restore-slot");
+      if (largeResSlot && state.otherAligned && !state.step3Done) {
+        largeResSlot.addEventListener("click", () => executeStep3Restore("slot_tap"));
+      }
+
+      // Tab 3 方向防混淆檢核
+      const pickLess = document.getElementById("btn-pick-less");
+      const pickMore = document.getElementById("btn-pick-more");
+      const expectedDir = isLarge ? "less" : "more";
+
+      const handleDirPick = (choice) => {
+        pushSnapshot();
+        state.dirPicked = choice;
+        logEvent("tap", `pick_dir_${choice}`, `expected_${expectedDir}`);
+        if (choice === expectedDir) {
+          state.dirConfirmed = true;
+          clearHintsAndBanner();
+          showBanner(choice === "less"
+            ? `👍 沒錯！${p.unknownName}原本比較少，所以要比齊平量少一份 ${p.give} ${p.unit}！現在填入答案吧！`
+            : `👍 沒錯！${p.unknownName}原本比較多，所以要比齊平量多一份 ${p.give} ${p.unit}！現在填入答案吧！`,
+          "success");
+          renderAll();
+        } else {
+          showBanner("再看一次對齊圖喔！是誰要把東西給對方，誰會收到東西呢？", "encourage");
+          glowEl("dir-question-line");
+        }
+      };
+      if (pickLess) pickLess.addEventListener("click", () => handleDirPick("less"));
+      if (pickMore) pickMore.addEventListener("click", () => handleDirPick("more"));
+
+      // 最終答案輸入按鈕（放大特寫中先引導切回看全部）
+      const btnFinal = document.getElementById("btn-input-final");
+      if (btnFinal) {
+        btnFinal.addEventListener("click", () => {
+          if (state.viewMode === "zoom") {
+            showBanner("先點「🔲 看全部」檢視完整對齊圖再送出喔！", "hint");
+            glowEl("btn-toggle-zoom");
+            return;
+          }
+          logEvent("tap", "open_keypad_final", p.targetType);
+          openKeypad("final");
+        });
+      }
+    }
+
+    // =========================================================================
+    // 底部教具列渲染（隨步驟動態高亮捷徑 + 常駐撤銷 / 重置）
+    // =========================================================================
+    function renderBottomDock() {
+      const dock = document.getElementById("bottom-dock");
+      const p = state.problem;
+      if (!dock || !p) return;
+      const isLarge = p.knownType === "large";
+
+      let primaryControls = "";
+      if (state.showingMisconception) {
+        primaryControls = `
+          <button id="dock-cancel-miscon" type="button" class="tap-target px-3.5 py-2 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white font-black text-xs sm:text-sm shadow">↩️ 收回來・繼續操作</button>
+        `;
+      } else if (!state.step1Moved) {
+        primaryControls = `
+          <button id="dock-primary-btn" type="button" class="tap-target px-3.5 py-2 rounded-2xl bg-amber-500 hover:bg-amber-600 text-white font-black text-xs sm:text-sm shadow transition">
+            ${isLarge ? `📤 移出要給的 ${p.give} ${p.unit}` : `📥 收下給的 ${p.give} ${p.unit}`}
+          </button>
+        `;
+      } else if (!state.avgConfirmed) {
+        primaryControls = `
+          <button id="dock-primary-btn" type="button" class="tap-target px-3.5 py-2 rounded-2xl bg-amber-100 hover:bg-amber-200 text-amber-950 border-2 border-amber-500 font-black text-xs sm:text-sm shadow transition">
+            ⌨️ 輸入齊平後的數量
+          </button>
+        `;
+      } else if (!state.otherAligned) {
+        primaryControls = `
+          <button id="dock-primary-btn" type="button" class="tap-target px-3.5 py-2 rounded-2xl bg-teal-600 hover:bg-teal-700 text-white font-black text-xs sm:text-sm shadow transition">
+            🤝 讓${p.unknownName}對齊齊平量
+          </button>
+        `;
+      } else if (!state.step3Done) {
+        primaryControls = `
+          <button id="dock-primary-btn" type="button" class="tap-target px-3.5 py-2 rounded-2xl ${isLarge ? "bg-emerald-600 hover:bg-emerald-700" : "bg-amber-500 hover:bg-amber-600"} text-white font-black text-xs sm:text-sm shadow transition">
+            ${isLarge ? `↩️ 退還剛收到的 ${p.give} ${p.unit}` : `↗️ 把 ${p.give} ${p.unit} 移還給${p.largeShort}`}
+          </button>
+        `;
+      } else {
+        primaryControls = `
+          <button id="dock-primary-btn" type="button" class="tap-target px-3.5 py-2 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs sm:text-sm shadow transition">
+            ⌨️ 輸入${p.unknownName}原本有多少
+          </button>
+        `;
+      }
+
+      dock.innerHTML = `
+        <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">${primaryControls}</div>
+        <div class="flex items-center gap-1.5 ml-auto">
+          <button id="btn-dock-undo" type="button" ${state.historyStack.length === 0 ? "disabled" : ""} class="tap-target px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 disabled:opacity-40 text-slate-800 border-2 border-slate-300 font-extrabold text-xs sm:text-sm">↩️ 撤銷</button>
+          <button id="btn-dock-reset" type="button" class="tap-target px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border-2 border-slate-300 font-extrabold text-xs sm:text-sm">🔄 重置</button>
+        </div>
+      `;
+
+      const cancelMiscon = document.getElementById("dock-cancel-miscon");
+      if (cancelMiscon) {
+        cancelMiscon.addEventListener("click", () => {
+          pushSnapshot();
+          state.showingMisconception = false;
+          renderAll();
+        });
+      }
+
+      const pBtn = document.getElementById("dock-primary-btn");
+      if (pBtn) {
+        pBtn.addEventListener("click", () => {
+          if (!state.step1Moved) executeStep1Move("dock");
+          else if (!state.avgConfirmed) openKeypad("avg");
+          else if (!state.otherAligned) executeAlignOther("dock");
+          else if (!state.step3Done) executeStep3Restore("dock");
+          else if (state.activeTab === "3" && !state.dirConfirmed) {
+            showBanner(`先在步驟 ③ 選出「${p.unknownName}原本比較少還是比較多」，再輸入答案喔！`, "hint");
+            glowEl("step3-card");
+          } else if (state.viewMode === "zoom") {
+            showBanner("先點「🔲 看全部」檢視完整對齊圖再送出喔！", "hint");
+            glowEl("btn-toggle-zoom");
+          } else {
+            openKeypad("final");
+          }
+        });
+      }
+
+      document.getElementById("btn-dock-undo").addEventListener("click", performUndo);
+      document.getElementById("btn-dock-reset").addEventListener("click", performReset);
+    }
+
+    function renderBottomDockForLog() {
+      const dock = document.getElementById("bottom-dock");
+      dock.innerHTML = `
+        <span class="text-xs font-extrabold text-slate-600">🌟 發現規律：給出去 1 份才一樣多，兩人原本一定相差「2 份」！</span>
+        <button id="btn-back-to-practice" type="button" class="tap-target px-4 py-2 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-black text-xs sm:text-sm shadow ml-auto">
+          🏀 回到練習
+        </button>
+      `;
+      document.getElementById("btn-back-to-practice").addEventListener("click", () => switchTab("1"));
+    }
+
+    // =========================================================================
+    // 分頁 4：觀察紀錄表（不含算式，附三色差額迷你對照長條）
+    // =========================================================================
+    function renderObservationLogPage() {
+      const box = document.getElementById("observation-log-content");
+      const list = state.completedObservations;
+
+      if (list.length === 0) {
+        box.innerHTML = `
+          <div class="bg-white rounded-3xl border-2 border-slate-200 p-8 text-center flex flex-col items-center gap-3">
+            <span class="text-4xl">📋</span>
+            <h2 class="text-xl font-black text-slate-800">觀察紀錄表目前是空的</h2>
+            <p class="text-sm font-bold text-slate-500">完成任何一題後，這裡就會自動記下「已知一人」「給出 1 份」「齊平量」「兩量相差 2 份」和「另一人原本量」，幫你看見移多補少的秘密！</p>
+          </div>
+        `;
+        return;
+      }
+
+      box.innerHTML = `
+        <div class="bg-white rounded-3xl border-2 border-slate-200 shadow-sm p-4 sm:p-5 flex flex-col gap-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="text-lg sm:text-xl font-black text-slate-900">📋 觀察紀錄表（共完成 ${list.length} 題）</h2>
+            <span class="text-xs font-extrabold text-purple-900 bg-purple-50 border border-purple-300 px-3 py-1 rounded-full">
+              核心規律：大給小 1 份一樣多 → 兩人原本相差 2 份
+            </span>
+          </div>
+
+          <div class="overflow-x-auto rounded-2xl border border-slate-200">
+            <table class="w-full text-center border-collapse text-xs sm:text-sm">
+              <thead class="bg-slate-100 text-slate-700 font-black">
+                <tr>
+                  <th class="py-2.5 px-2">情境</th>
+                  <th class="py-2.5 px-2">已知誰</th>
+                  <th class="py-2.5 px-2">給對方 (1 份)</th>
+                  <th class="py-2.5 px-2">齊平後</th>
+                  <th class="py-2.5 px-2">另一人原本</th>
+                  <th class="py-2.5 px-2">兩量相差 (2 份)</th>
+                  <th class="py-2.5 px-2">原本迷你對照</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-200 font-bold text-slate-800">
+                ${list.map(row => {
+                  const sW = Math.round((row.small / row.large) * 100);
+                  const gW = Math.round((row.give / row.large) * 100);
+                  return `
+                    <tr class="bg-white hover:bg-slate-50">
+                      <td class="py-2.5 px-2 font-black text-slate-900">${row.icon} ${row.title}</td>
+                      <td class="py-2.5 px-2 tabular-nums">
+                        <span class="px-2 py-0.5 rounded-full text-xs font-black ${row.knownType === "large" ? "bg-indigo-100 text-indigo-900" : "bg-blue-100 text-blue-900"}">
+                          ${row.knownType === "large" ? "較多" : "較少"} ${row.knownVal} ${row.unit}
+                        </span>
+                      </td>
+                      <td class="py-2.5 px-2 tabular-nums">
+                        <span class="px-2 py-0.5 rounded-full text-xs font-black bg-amber-100 text-amber-900">${row.give} ${row.unit}</span>
+                      </td>
+                      <td class="py-2.5 px-2 tabular-nums text-teal-800">${row.avg} ${row.unit}</td>
+                      <td class="py-2.5 px-2 tabular-nums text-emerald-800 font-black">${row.targetVal} ${row.unit}</td>
+                      <td class="py-2.5 px-2 tabular-nums">
+                        <span class="px-2 py-0.5 rounded-full text-xs font-black bg-purple-100 text-purple-900">${row.diff} ${row.unit}</span>
+                      </td>
+                      <td class="py-2.5 px-2">
+                        <div class="w-24 mx-auto flex flex-col gap-0.5">
+                          <div class="h-2.5 rounded bg-slate-100 flex overflow-hidden">
+                            <div style="width:${sW}%;" class="bg-indigo-600 h-full"></div>
+                            <div style="width:${gW}%;" class="bg-teal-500 h-full"></div>
+                            <div style="width:${gW}%;" class="bg-amber-500 h-full"></div>
+                          </div>
+                          <div class="h-2.5 rounded bg-slate-100 flex overflow-hidden">
+                            <div style="width:${sW}%;" class="bg-blue-500 h-full"></div>
+                            <div style="width:${gW}%; border:1px dashed #d97706;" class="expected-mask-pattern h-full"></div>
+                          </div>
+                        </div>
+                      </td>
+                    </tr>
+                  `;
+                }).join("")}
+              </tbody>
+            </table>
+          </div>
+
+          <div class="bg-amber-50 rounded-2xl border border-amber-300 px-4 py-2.5 text-xs sm:text-sm font-black text-amber-950">
+            🌟 我們發現的小秘密：比對「給對方 (1 份)」和「兩量相差 (2 份)」兩欄，不管原本已知誰，只要移動 1 份就齊平，兩個人原本一定相差整整<strong>兩份</strong>喔！
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 觸控數字鍵盤 Modal 控制與驗證（含單次加減迷思診斷！）
+    // =========================================================================
+    function openKeypad(target) {
+      state.keypadTarget = target;
+      const p = state.problem;
+      const lbl = document.getElementById("keypad-target-label");
+
+      if (target === "avg") {
+        lbl.textContent = p.knownType === "large"
+          ? `⌨️ ${p.largeShort}送出 ${p.give} ${p.unit} 後，齊平剩多少？`
+          : `⌨️ ${p.smallShort}收到 ${p.give} ${p.unit} 後，齊平變多少？`;
+        state.keypadBuffer = state.userAvg !== null ? String(state.userAvg) : "";
+      } else {
+        lbl.textContent = `⌨️ ${p.unknownName}原本有多少${p.unit}？`;
+        state.keypadBuffer = state.userFinal !== null ? String(state.userFinal) : "";
+      }
+
+      document.getElementById("keypad-display").textContent = state.keypadBuffer || "0";
+      document.getElementById("keypad-modal").classList.remove("hidden");
+    }
+
+    function closeKeypad() {
+      document.getElementById("keypad-modal").classList.add("hidden");
+    }
+
+    function handleKeypadConfirm() {
+      pushSnapshot();
+      const num = state.keypadBuffer === "" ? 0 : Number(state.keypadBuffer);
+      const p = state.problem;
+      const isLarge = p.knownType === "large";
+      closeKeypad();
+
+      if (state.keypadTarget === "avg") {
+        state.userAvg = num;
+        state.pvLabel = "齊平後每人";
+        state.pvValue = num;
+        logEvent("verify", "step1_avg", `input_${num}_target_${p.avg}`);
+        if (num === p.avg) {
+          state.avgConfirmed = true;
+          showBanner(`👍 太棒了！現在兩人齊平都是 ${p.avg} ${p.unit}！你可以點「🤔」試試迷思猜想，或按步驟 ②「🤝 讓${p.unknownName}對齊齊平量」！`, "success");
+        } else if (isLarge && num === p.large + p.give) {
+          showBanner(`留意方向喔！${p.largeShort}把 ${p.give} ${p.unit} 送出去了，自己的數量會變少喔！`, "encourage");
+        } else if (!isLarge && num === p.small - p.give) {
+          showBanner(`留意方向喔！${p.smallShort}收到 ${p.give} ${p.unit}，自己的數量會變多喔！`, "encourage");
+        } else {
+          showBanner(isLarge
+            ? `差一點點！原本 ${p.large} ${p.unit}，拿走 ${p.give} ${p.unit} 後剩下多少呢？`
+            : `差一點點！原本 ${p.small} ${p.unit}，加上收到的 ${p.give} ${p.unit} 後變成多少呢？`,
+          "encourage");
+        }
+        renderAll();
+        return;
+      }
+
+      // 最終答案驗證（針對「只算一次，停在齊平量 M」給予高價值迷思引導！）
+      state.userFinal = num;
+      state.pvLabel = `${p.unknownName}原本`;
+      state.pvValue = num;
+
+      if (num === p.targetVal) {
+        state.finalConfirmed = true;
+        if (state.activeTab === "1") state.guidedDone[p.id] = true;
+
+        // 寫入觀察紀錄表
+        state.completedObservations.push({
+          icon: p.icon,
+          title: p.title,
+          knownType: p.knownType,
+          knownVal: p.knownVal,
+          give: p.give,
+          avg: p.avg,
+          diff: p.diff,
+          large: p.large,
+          small: p.small,
+          targetVal: p.targetVal,
+          unit: p.unit
+        });
+
+        finalizeAndStoreRecord(1, `final_${num}_target_${p.targetVal}`);
+        renderAll();
+        openSuccessModal();
+      } else {
+        finalizeAndStoreRecord(0, `final_${num}_target_${p.targetVal}`);
+        if (num === p.avg) {
+          showBanner(isLarge
+            ? `你填的 ${p.avg} 是「給完後一樣多」的數量喔！記得把${p.smallShort}「剛收到的 ${p.give} ${p.unit}」再退還拿掉，才是原本的數量！`
+            : `你填的 ${p.avg} 是「給完後一樣多」的數量喔！記得把${p.largeShort}「剛給出的 ${p.give} ${p.unit}」再補還回去，才是原本的數量！`,
+          "curious");
+        } else if (isLarge && num > p.large) {
+          showBanner(`再想想看喔！${p.largeShort}要把東西給${p.smallShort}才會一樣多，所以${p.smallShort}原本一定比 ${p.large} ${p.unit} 更少！`, "encourage");
+        } else if (!isLarge && num < p.small) {
+          showBanner(`再想想看喔！${p.largeShort}有東西可以給${p.smallShort}才會一樣多，所以${p.largeShort}原本一定比 ${p.small} ${p.unit} 更多！`, "encourage");
+        } else if (num === p.diff) {
+          showBanner(`你填的 ${p.diff} 是兩人原本相差的數量喔！題目問的是「${p.unknownName}原本有多少${p.unit}」！`, "encourage");
+        } else {
+          showBanner(`差一點點！再看一次對齊圖上「${p.unknownName}」還原後的藍色或紫色長條喔！`, "encourage");
+        }
+        renderAll();
+      }
+    }
+
+    // =========================================================================
+    // 答對高對比討論彈窗
+    // =========================================================================
+    function openSuccessModal() {
+      const p = state.problem;
+      const sPct = (p.small / p.large) * 100;
+      const gPct = (p.give / p.large) * 100;
+
+      const praiseText = state.trialMeta.hintCount === 0
+        ? "你靠自己完成「變齊平 → 對齊 → 還原另一人」，逆推思考非常清楚！"
+        : "你跟著提示一步一步把兩份轉移量看得清清楚楚，非常棒！";
+
+      document.getElementById("modal-praise").textContent = praiseText;
+      document.getElementById("modal-summary-title").textContent = `${p.icon} ${p.title}・原本兩量與兩份差額心像`;
+      document.getElementById("modal-top-label").textContent = p.largeShort;
+      document.getElementById("modal-bot-label").textContent = p.smallShort;
+
+      document.getElementById("modal-bar-top-small").style.width = `${sPct}%`;
+      document.getElementById("modal-bar-top-small").textContent = `${p.small}`;
+      document.getElementById("modal-bar-top-g1").style.width = `${gPct}%`;
+      document.getElementById("modal-bar-top-g1").textContent = `留${p.give}`;
+      document.getElementById("modal-bar-top-g2").style.width = `${gPct}%`;
+      document.getElementById("modal-bar-top-g2").textContent = `給${p.give}`;
+
+      document.getElementById("modal-bar-bot-small").style.width = `${sPct}%`;
+      document.getElementById("modal-bar-bot-small").textContent = `實際${p.small}`;
+      document.getElementById("modal-bar-bot-g1").style.width = `${gPct}%`;
+      document.getElementById("modal-bar-bot-g1").textContent = `預期${p.give}`;
+      document.getElementById("modal-bar-bot-empty").style.width = `${gPct}%`;
+
+      document.getElementById("modal-two-parts-tag").textContent =
+        `👀 實心＋半透明預期遮罩：${p.largeShort}原本比${p.smallShort}多了 2 份「${p.give} ${p.unit}」，總共相差 ${p.diff} ${p.unit}！（全程只移動 1 份，無重複複製）`;
+
+      document.getElementById("modal-four-cards").innerHTML = `
+        <div class="rounded-xl ${p.knownType === "large" ? "bg-indigo-50 border-indigo-300" : "bg-blue-50 border-blue-300"} border-2 py-1.5 px-1">
+          <div class="text-[10px] font-bold ${p.knownType === "large" ? "text-indigo-700" : "text-blue-700"}">已知（${p.knownName}）</div>
+          <div class="text-base font-black ${p.knownType === "large" ? "text-indigo-900" : "text-blue-900"} tabular-nums">${p.knownVal} ${p.unit}</div>
+        </div>
+        <div class="rounded-xl bg-amber-50 border-2 border-amber-400 py-1.5 px-1">
+          <div class="text-[10px] font-bold text-amber-800">轉移（1 份）</div>
+          <div class="text-base font-black text-amber-900 tabular-nums">${p.give} ${p.unit}</div>
+        </div>
+        <div class="rounded-xl bg-teal-50 border-2 border-teal-500 py-1.5 px-1">
+          <div class="text-[10px] font-bold text-teal-800">齊平後每人</div>
+          <div class="text-base font-black text-teal-900 tabular-nums">${p.avg} ${p.unit}</div>
+        </div>
+        <div class="rounded-xl bg-emerald-50 border-2 border-emerald-500 py-1.5 px-1">
+          <div class="text-[10px] font-bold text-emerald-800">求出（${p.unknownName}）</div>
+          <div class="text-base font-black text-emerald-900 tabular-nums">${p.targetVal} ${p.unit}</div>
+        </div>
+      `;
+
+      document.getElementById("modal-checks-row").innerHTML = `
+        <span class="px-2.5 py-1 rounded-full bg-teal-100 text-teal-900 border border-teal-400">${p.largeShort}給出 ${p.give} 後剩 ${p.avg}？ ✓</span>
+        <span class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-900 border border-emerald-400">${p.smallShort}收到 ${p.give} 後變 ${p.avg}？ ✓</span>
+        <span class="px-2.5 py-1 rounded-full bg-purple-100 text-purple-900 border border-purple-400">原本相差兩份共 ${p.diff}？ ✓</span>
+      `;
+
+      document.getElementById("success-modal").classList.remove("hidden");
+    }
+
+    function goNextProblem() {
+      document.getElementById("success-modal").classList.add("hidden");
+      if (state.activeTab === "1") {
+        if (state.guidedIndex < GUIDED_PROBLEMS.length - 1) {
+          state.guidedIndex += 1;
+          loadProblem("1");
+        } else {
+          switchTab("2");
+        }
+      } else if (state.activeTab === "2" || state.activeTab === "3") {
+        state.randomCount[state.activeTab] += 1;
+        loadProblem(state.activeTab);
+      }
+    }
+
+    // =========================================================================
+    // 教師端隱藏備援面板
+    // =========================================================================
+    function openTeacherPanel() {
+      const records = loadStoredRecords();
+      const unsynced = records.filter(r => !r.synced).length;
+      document.getElementById("tp-student-status").textContent =
+        state.mode === "formal" ? `正式・${state.studentId}` : "👀 訪客模式";
+      document.getElementById("tp-total-records").textContent = records.length;
+      document.getElementById("tp-unsynced-records").textContent = unsynced;
+      document.getElementById("tp-gas-status").textContent = GAS_WEB_APP_URL.trim()
+        ? `🌐 GAS 網址已設定（${navigator.onLine ? "連線中" : "離線中"}）`
+        : "💾 GAS_WEB_APP_URL 目前為空：採純本機儲存，可隨時匯出 CSV。";
+      document.getElementById("tp-action-msg").classList.add("hidden");
+      document.getElementById("tp-clear-confirm-box").classList.add("hidden");
+      document.getElementById("teacher-panel-modal").classList.remove("hidden");
+    }
+
+    function showTeacherMsg(msg) {
+      const el = document.getElementById("tp-action-msg");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+    }
+
+    function exportCSV() {
+      const records = loadStoredRecords();
+      if (records.length === 0) {
+        showTeacherMsg("目前本機尚無正式研究紀錄可匯出喔！");
+        return;
+      }
+
+      // 嚴格對應 14 欄順序
+      const headers = [
+        "timestamp",
+        "student_id",
+        "unit_mode",
+        "trial_id",
+        "total_rt_ms",
+        "first_action_latency_ms",
+        "drag_count",
+        "avg_drag_ms",
+        "max_pause_ms",
+        "undo_count",
+        "reset_count",
+        "prediction_choice",
+        "is_correct",
+        "event_log_json"
+      ];
+
+      const esc = (v) => `"${(v === null || v === undefined ? "" : String(v)).replace(/"/g, '""')}"`;
+      const csv = "\uFEFF" + [
+        headers.join(","),
+        ...records.map(r => headers.map(h => esc(r[h])).join(","))
+      ].join("\r\n");
+
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `ReverseEqualize_LogRT_${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showTeacherMsg(`✅ 已匯出 ${records.length} 筆紀錄（UTF-8 BOM・Excel 不亂碼）！`);
+    }
+
+    // =========================================================================
+    // 初始化與全域事件綁定（單次綁定，絕無重複）
+    // =========================================================================
+    function initApp() {
+      const overlay = document.getElementById("login-overlay");
+      const inputId = document.getElementById("input-student-id");
+      const loginErr = document.getElementById("login-error-msg");
+      const badge = document.getElementById("header-user-badge");
+
+      const enterFormal = () => {
+        const code = inputId.value.trim();
+        if (!code) {
+          loginErr.classList.remove("hidden");
+          inputId.focus();
+          return;
+        }
+        loginErr.classList.add("hidden");
+        state.mode = "formal";
+        state.studentId = code;
+        badge.textContent = `🪪 學生：${code}`;
+        badge.className = "text-[11px] font-extrabold text-blue-700";
+        overlay.classList.add("hidden");
+        loadProblem("1");
+      };
+
+      document.getElementById("btn-start-formal").addEventListener("click", enterFormal);
+      inputId.addEventListener("keydown", (e) => { if (e.key === "Enter") enterFormal(); });
+
+      document.getElementById("btn-start-guest").addEventListener("click", () => {
+        loginErr.classList.add("hidden");
+        state.mode = "guest";
+        state.studentId = "";
+        badge.textContent = "👀 訪客模式（不紀錄）";
+        badge.className = "text-[11px] font-bold text-slate-500";
+        overlay.classList.add("hidden");
+        loadProblem("1");
+      });
+
+      // 四個模式分頁切換
+      document.querySelectorAll(".mode-tab").forEach(btn => {
+        btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+      });
+
+      // 提示、關閉橫幅、上下題
+      document.getElementById("btn-hint").addEventListener("click", triggerHint);
+      document.getElementById("btn-close-banner").addEventListener("click", () => {
+        document.getElementById("feedback-banner").classList.add("hidden");
+      });
+      document.getElementById("btn-prev-trial").addEventListener("click", () => {
+        if (state.activeTab === "1" && state.guidedIndex > 0) {
+          state.guidedIndex -= 1;
+          loadProblem("1");
+        }
+      });
+      document.getElementById("btn-next-trial").addEventListener("click", goNextProblem);
+
+      // 答對彈窗按鈕
+      document.getElementById("btn-modal-back").addEventListener("click", () => {
+        document.getElementById("success-modal").classList.add("hidden");
+      });
+      document.getElementById("btn-modal-next").addEventListener("click", goNextProblem);
+
+      // 觸控數字鍵盤
+      document.getElementById("btn-keypad-close").addEventListener("click", closeKeypad);
+      document.querySelectorAll(".kp-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const k = btn.dataset.key;
+          if (k === "clear") state.keypadBuffer = "";
+          else if (k === "back") state.keypadBuffer = state.keypadBuffer.slice(0, -1);
+          else if (state.keypadBuffer.length < 4) {
+            state.keypadBuffer = state.keypadBuffer === "0" ? k : state.keypadBuffer + k;
+          }
+          document.getElementById("keypad-display").textContent = state.keypadBuffer || "0";
+        });
+      });
+      document.getElementById("btn-keypad-confirm").addEventListener("click", handleKeypadConfirm);
+
+      // 教師端隱藏入口（2.5 秒內連點左上角標題 5 次）
+      let clicks = [];
+      document.getElementById("teacher-secret-trigger").addEventListener("click", () => {
+        const now = Date.now();
+        clicks.push(now);
+        clicks = clicks.filter(t => now - t <= 2500);
+        if (clicks.length >= 5) {
+          clicks = [];
+          openTeacherPanel();
+        }
+      });
+
+      document.getElementById("btn-close-teacher-panel").addEventListener("click", () => {
+        document.getElementById("teacher-panel-modal").classList.add("hidden");
+      });
+      document.getElementById("btn-tp-sync").addEventListener("click", async () => {
+        if (!GAS_WEB_APP_URL.trim()) {
+          showTeacherMsg("⚠️ 尚未設定 GAS_WEB_APP_URL，目前僅存本機。");
+          return;
+        }
+        const res = await syncUnsyncedRecords();
+        openTeacherPanel();
+        showTeacherMsg(res.attempted === 0
+          ? "✅ 所有紀錄皆已同步！"
+          : `☁️ 已送出 ${res.sent} / ${res.attempted} 筆待同步紀錄！`);
+      });
+      document.getElementById("btn-tp-export").addEventListener("click", exportCSV);
+      document.getElementById("btn-tp-switch-user").addEventListener("click", () => {
+        document.getElementById("teacher-panel-modal").classList.add("hidden");
+        inputId.value = state.studentId;
+        overlay.classList.remove("hidden");
+      });
+      document.getElementById("btn-tp-clear-step1").addEventListener("click", () => {
+        document.getElementById("tp-clear-confirm-box").classList.remove("hidden");
+      });
+      document.getElementById("btn-tp-clear-cancel").addEventListener("click", () => {
+        document.getElementById("tp-clear-confirm-box").classList.add("hidden");
+      });
+      document.getElementById("btn-tp-clear-confirm").addEventListener("click", () => {
+        saveStoredRecords([]);
+        openTeacherPanel();
+        showTeacherMsg("🗑️ 已清除本機所有研究紀錄。");
+      });
+    }
+
+    window.addEventListener("DOMContentLoaded", initApp);
+  </script>
+</body>
+</html>
